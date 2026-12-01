@@ -38,7 +38,9 @@ the package root are preserved. Missing/ambiguous roots are rejected.
 The LGPO ZIP must contain exactly one nonempty `LGPO.exe`, either at root or under
 wrapper folders. Only that file is extracted. Both import types validate the
 entire ZIP for traversal, absolute paths, invalid/reserved names, duplicates,
-file/directory conflicts and links. Destination trees cannot contain reparse points.
+file/directory conflicts and links. Destination trees may contain Windows Data
+Deduplication files; symbolic links, junctions and other reparse points remain
+unsupported.
 No downloads or imported script/executable execution occur.
 
 OS/Edge imports accept missing, empty and `.gitkeep`-only destinations.
@@ -74,9 +76,9 @@ Cancellation changes nothing. Errors remain visible; successful imports list des
 ## Deployment configuration
 
 Import does not rewrite Config/templates. Set template `SecurityBaselineLocation`
-to the imported OS folder, e.g. `C:\PAWDeploy\Resources\SecurityBaselines\Windows11_26H2`.
-Alternatively configure `Settings.Configuration.SecurityBaseLineFolder` as the
-root and use a relative OS-folder template value. Imported payloads are ignored
+to the imported OS folder name, e.g. `Windows11_26H2`, relative to the fixed
+`Resources\SecurityBaselines` root. Absolute template paths are also accepted.
+Imported payloads are ignored
 by Git and are not redistributed in release packages.
 
 See [SecurityBaselines](SecurityBaselines.md).

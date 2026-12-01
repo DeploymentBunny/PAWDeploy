@@ -115,7 +115,7 @@ Post-deployment script in Resources\CustomScripts. Use NA or an empty string to 
 XML filename in Resources\WDACPolicies. Use NA or an empty string to skip.
 
 .PARAMETER SecurityBaselineLocation
-Security baseline folder name (resolved against SecurityBaseLineFolder) or full path.
+Security baseline folder name (resolved under Resources\SecurityBaselines) or full path.
 
 .PARAMETER TimeZoneName
 Windows time zone ID, for example "W. Europe Standard Time".
@@ -197,7 +197,7 @@ Shows what would change without writing the template file.
 Removes a template without prompting.
 
 .NOTES
-    Version : 2.0.0.9
+    Version : 2.0.0.10
     Author  : The Fantastic PAWDeploy Team
     Requires: PowerShell 5.1+.
     Safety  : Supports -WhatIf and -Confirm. -Remove prompts unless -Force is used.

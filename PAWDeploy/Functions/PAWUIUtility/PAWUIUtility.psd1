@@ -12,7 +12,7 @@
 RootModule = 'PAWUIUtility.psm1'
 
 # Version number of this module.
-ModuleVersion = '2.0.0.67'
+ModuleVersion = '2.0.0.82'
 
 # ID used to uniquely identify this module
 GUID = '8fca1af1-45b8-47c4-9f7c-7a0c3f6f9d2e'
@@ -35,6 +35,7 @@ PowerShellVersion = '5.1'
 # Functions to export from this module
 FunctionsToExport = @(
     'Add-PAWUiRibbon',
+    'Add-PAWOceanHome',
     'Set-PAWUiDarkBackground',
     'Set-PAWUiTheme',
     'Get-PAWUiPalette',

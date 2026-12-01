@@ -8,7 +8,7 @@ See [Commandline Samples](CommandlineSamples.md) for a PowerShell example that i
 
 Both files are stored in `Resources\CustomScripts` and show how a template `RunScript` can run a PowerShell script inside a newly deployed PAW virtual machine.
 
-They are helper examples for the `RunScript` hook. In the current flow, `New-PAWVM.ps1` runs the selected script inside the VM after startup, encryption/shielding steps, and PowerShell Direct setup, but before PAWAppInstall and security-baseline application.
+They are helper examples for the `RunScript` hook. `New-PAWVM.ps1` runs the selected script inside the VM after application processing and before security-baseline application. The script is still attempted if application installation is skipped or reports failures.
 
 The `Resources\CustomScripts` folder is always copied independently of
 `ExtraFolder`, application handling and SkipRunScript, to:
@@ -56,7 +56,7 @@ In practical terms:
 
 1. PAWDeploy copies CustomScripts into the VM independently of the extra folder
 2. PAWDeploy starts the VM and completes the normal build process
-3. `New-PAWVM.ps1` runs the chosen script inside the VM before the application-install and security-baseline phases
+3. `New-PAWVM.ps1` runs the chosen script inside the VM after application installation and before security-baseline application
 
 This makes the samples useful for testing or for adding your own extra steps during deployment.
 

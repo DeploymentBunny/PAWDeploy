@@ -67,7 +67,6 @@ Edit a config file in another location:
 | `-UserLocale` | `OperatingSystemConfiguration.UserLocale` | Culture name, for example `sv-SE` |
 | `-InstallFolder` | `Configuration.InstallFolder` | Absolute folder path |
 | `-VHDFolder` | `Configuration.VHDFolder` | Absolute folder path |
-| `-SecurityBaseLineFolder` | `Configuration.SecurityBaseLineFolder` | Absolute folder path |
 | `-LogFilesFolder` | `Configuration.LogFilesFolder` | `%TEMP%\PAWDeploy` or its expanded current-user path; the log folder is fixed |
 
 ## Validation behavior

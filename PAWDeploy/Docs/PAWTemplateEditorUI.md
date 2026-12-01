@@ -4,6 +4,8 @@
 It manages template JSON files beside `Config.json`; it does not edit the
 configuration settings. The command-line equivalent is
 [Invoke-PAWTemplateSettings.md](Invoke-PAWTemplateSettings.md).
+In both editions, Templates opens as a page in the menu; the standalone editor
+opens a separate window.
 
 Run from the PAWDeploy installation root:
 

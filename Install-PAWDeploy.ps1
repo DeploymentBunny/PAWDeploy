@@ -16,9 +16,7 @@
     By default, PAW images are installed to <Path>\VHDFolder. Use -ImageLocation
     to place PAWImages somewhere else. Use -VMLocation to set the configured
     Hyper-V VM storage folder.
-    Use -Theme to choose System, Dark, Light or another theme filename under
-    PAWDeploy\Assets\Themes. System resolves to the current Windows app appearance
-    setting and is saved as Dark or Light.
+    New installations default to Ocean. Upgrades preserve the selected theme.
 
     The provided paths must be on existing drives and writable.
     All operations, including self-test, require an elevated local administrator.
@@ -38,10 +36,7 @@
     Settings.HyperV.VMFolder in Config.json. If omitted, the configured value
     is preserved. The path must be on a valid drive with a writable parent.
 .PARAMETER Theme
-    Optional UI theme name. System resolves to the current Windows app appearance
-    setting and is saved as Dark or Light. Any other value must match a JSON
-    filename under PAWDeploy\Assets\Themes. When omitted, both installs and
-    upgrades use the current Windows setting. Tab completion suggests Dark and Light.
+    Optional UI theme name: Ocean, Incident, Calm or Matrix.
 .PARAMETER Force
     Skips the interactive upgrade confirmation when the destination Path already
     exists.
@@ -66,7 +61,7 @@
 .EXAMPLE
     .\Install-PAWDeploy.ps1 -Path C:\PAWDeploy -VMLocation D:\VMs
 .EXAMPLE
-    .\Install-PAWDeploy.ps1 -Path C:\PAWDeploy -Theme Dark
+    .\Install-PAWDeploy.ps1 -Path C:\PAWDeploy -Theme Ocean
 .EXAMPLE
     .\Install-PAWDeploy.ps1 -Path C:\PAWDeploy -Force
 .EXAMPLE
@@ -74,7 +69,7 @@
 .EXAMPLE
     .\Install-PAWDeploy.ps1 -SelfTest
 .NOTES
-    Version : 2.0.0.25
+    Version : 2.0.0.30
     Author  : The Fantastic PAWDeploy Team
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
@@ -91,7 +86,7 @@ param(
     [Parameter(Mandatory = $false)]
     [ArgumentCompleter({
         param($CommandName, $ParameterName, $WordToComplete)
-        'Dark', 'Light' | Where-Object { $_ -like "$WordToComplete*" } | ForEach-Object {
+        @('Ocean', 'Incident', 'Calm', 'Matrix') | Where-Object { $_ -like "$WordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
     })]
@@ -378,30 +373,6 @@ function Set-PAWInstallTheme {
         $config | ConvertTo-Json -Depth 20 |
             Set-Content -LiteralPath $settingsPath -Encoding UTF8 -ErrorAction Stop
     }
-}
-
-function Resolve-PAWInstallThemeName {
-    param([Parameter(Mandatory = $true)][string]$ThemeName)
-
-    if (-not [string]::Equals($ThemeName, 'System', [System.StringComparison]::OrdinalIgnoreCase)) {
-        return $ThemeName
-    }
-
-    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(
-        'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize')
-    if ($null -eq $key) {
-        return 'Dark'
-    }
-    try {
-        $useLightTheme = $key.GetValue('AppsUseLightTheme', $null)
-    }
-    finally {
-        $key.Dispose()
-    }
-    if ($null -eq $useLightTheme) {
-        return 'Dark'
-    }
-    return $(if ([int]$useLightTheme -eq 0) { 'Dark' } else { 'Light' })
 }
 
 function Get-PAWRebasedInstallPathValue {
@@ -797,6 +768,59 @@ function New-PAWInstallScriptShortcut {
     Write-Host -ForegroundColor Green "Created shortcut: $shortcutPath"
 }
 
+function Test-PAWInstallUnsafeReparsePoint {
+    param([Parameter(Mandatory)][object]$Item)
+    if (-not ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+    if ($Item.PSIsContainer) { return $true }
+    return (Get-PAWInstallReparsePointTag -Path $Item.FullName) -ne [uint32]2147483667
+}
+
+function Get-PAWInstallReparsePointTag {
+    param([Parameter(Mandatory)][string]$Path)
+    # The installer must work without the installed PAWUtility module.
+    if (-not ('PAWDeploy.Native.ReparsePoint' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+namespace PAWDeploy.Native {
+    public static class ReparsePoint {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct FindData {
+            public uint Attributes;
+            public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
+            public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
+            public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
+            public uint SizeHigh;
+            public uint SizeLow;
+            public uint ReparseTag;
+            public uint Reserved;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+            public string FileName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)]
+            public string AlternateFileName;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr FindFirstFile(string path, out FindData data);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool FindClose(IntPtr handle);
+
+        public static uint GetTag(string path) {
+            FindData data;
+            IntPtr handle = FindFirstFile(path, out data);
+            if (handle == new IntPtr(-1)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            try { return data.ReparseTag; }
+            finally { FindClose(handle); }
+        }
+    }
+}
+'@ -ErrorAction Stop
+    }
+    return [PAWDeploy.Native.ReparsePoint]::GetTag($Path)
+}
+
 function New-PAWStartMenuShortcuts {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
@@ -892,7 +916,7 @@ function New-PAWStartMenuShortcuts {
                 $path = Join-Path $legacy $shortcut.Name
                 if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
                 $file = Get-Item -LiteralPath $path -Force -ErrorAction Stop
-                if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                if (Test-PAWInstallUnsafeReparsePoint -Item $file) { continue }
                 if ($null -eq $shell) { $shell = New-Object -ComObject WScript.Shell }
                 if ((& $matchesTarget ($shell.CreateShortcut($path)) $shortcut.Target) -and
                     $PSCmdlet.ShouldProcess($path, 'Remove migrated Start menu shortcut')) {
@@ -1027,7 +1051,9 @@ function Update-PAWConfigInstallMetadata {
         [string]$VMLocation,
 
         [Parameter(Mandatory = $false)]
-        [switch]$SetVMLocation
+        [switch]$SetVMLocation,
+
+        [string]$SourceConfigPath
     )
 
     $configJson = Get-Content -Path $ConfigPath -Raw | ConvertFrom-Json
@@ -1037,15 +1063,42 @@ function Update-PAWConfigInstallMetadata {
         throw "Config.json is missing the Settings root object."
     }
 
+    if (-not [string]::IsNullOrWhiteSpace($SourceConfigPath)) {
+        $sourceConfig = Get-Content -LiteralPath $SourceConfigPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $releaseVersion = [version]::new()
+        if ($null -eq $sourceConfig.PSObject.Properties['Solution'] -or $null -eq $sourceConfig.Solution -or
+            $null -eq $sourceConfig.Solution.PSObject.Properties['Version'] -or
+            -not [version]::TryParse([string]$sourceConfig.Solution.Version, [ref]$releaseVersion)) {
+            throw "Solution.Version is missing or invalid in '$SourceConfigPath'."
+        }
+        if ($null -eq $configJson.PSObject.Properties['Solution'] -or $null -eq $configJson.Solution) {
+            $configJson | Add-Member -NotePropertyName Solution -NotePropertyValue ([PSCustomObject]@{}) -Force
+        }
+        if ((Get-PAWJsonPropertyValue -Object $configJson.Solution -Name 'Version') -ne $releaseVersion.ToString()) {
+            Set-PAWJsonPropertyValue -Object $configJson.Solution -Name 'Version' -Value $releaseVersion.ToString()
+            $changes.Add("Solution | Version: '$releaseVersion'")
+        }
+        if ($null -eq $configJson.Settings.PSObject.Properties['SolutionVersion'] -or $null -eq $configJson.Settings.SolutionVersion) {
+            $configJson.Settings | Add-Member -NotePropertyName SolutionVersion -NotePropertyValue ([PSCustomObject]@{}) -Force
+        }
+        foreach ($part in @('Major', 'Minor', 'Build', 'Revision')) {
+            $value = [Math]::Max(0, $releaseVersion.$part)
+            if ((Get-PAWJsonPropertyValue -Object $configJson.Settings.SolutionVersion -Name $part) -ne [string]$value) {
+                $configJson.Settings.SolutionVersion | Add-Member -NotePropertyName $part -NotePropertyValue $value -Force
+                $changes.Add("SolutionVersion | ${part}: '$value'")
+            }
+        }
+    }
+
     if ($null -eq $configJson.Settings.Configuration) {
         $configJson.Settings | Add-Member -NotePropertyName Configuration -NotePropertyValue ([PSCustomObject]@{}) -Force
         $changes.Add("Created missing object: Settings.Configuration")
     }
     $configurationNode = $configJson.Settings.Configuration
-    foreach ($name in @('TemplateFolder', 'TemplatesFolder', 'Templates')) {
+    foreach ($name in @('TemplateFolder', 'TemplatesFolder', 'Templates', 'SecurityBaseLineFolder', 'SecurityBaselines')) {
         if ($null -ne $configurationNode.PSObject.Properties[$name]) {
             $configurationNode.PSObject.Properties.Remove($name)
-            $changes.Add("Configuration | removed obsolete property '$name'; templates use Config")
+            $changes.Add("Configuration | removed obsolete property '$name'")
         }
     }
 
@@ -1057,7 +1110,6 @@ function Update-PAWConfigInstallMetadata {
 
     # Rebase configuration paths using the current InstallFolder as the old root.
     $pathNodeDefinitions = @(
-        @{ Name = 'SecurityBaseLineFolder'; LegacyName = 'SecurityBaselines'; DefaultValue = (Join-Path $InstallPath 'Resources\SecurityBaselines') },
         @{ Name = 'LogFilesFolder'; LegacyName = 'LogFolder'; DefaultValue = '%TEMP%\PAWDeploy' }
     )
 
@@ -1081,7 +1133,7 @@ function Update-PAWConfigInstallMetadata {
             $configurationNode.PSObject.Properties.Remove($legacyNodeName)
         }
 
-        if ($nodeName -in @('SecurityBaseLineFolder', 'LogFilesFolder')) {
+        if ($nodeName -eq 'LogFilesFolder') {
             $newValue = $defaultValue
         }
         elseif (-not [string]::IsNullOrWhiteSpace($currentValue) -and -not [string]::IsNullOrWhiteSpace($currentInstallFolder)) {
@@ -1254,7 +1306,7 @@ function Invoke-PAWDeployJsonPathSelfTest {
         $jsonD = Get-Content -Path $configPath -Raw | ConvertFrom-Json
         $installD = [string]$jsonD.Settings.Configuration.InstallFolder
         $imageD = [string]$jsonD.Settings.Configuration.VHDFolder
-        $securityD = [string]$jsonD.Settings.Configuration.SecurityBaseLineFolder
+        $securityD = $jsonD.Settings.Configuration.PSObject.Properties['SecurityBaseLineFolder']
         $templateD = $jsonD.Settings.Configuration.PSObject.Properties['TemplateFolder']
         $logFilesD = [string]$jsonD.Settings.Configuration.LogFilesFolder
         $legacySecurityPropD = $jsonD.Settings.Configuration.PSObject.Properties['SecurityBaselines']
@@ -1267,7 +1319,7 @@ function Invoke-PAWDeployJsonPathSelfTest {
              ($imageD -eq $imagesPathD) -and
              ($vmFolderD -eq $vmLocationD) -and
              ($null -eq $legacyVMLocationPropD) -and
-             ($securityD -eq (Join-Path $installPathD 'Resources\SecurityBaselines')) -and
+             ($null -eq $securityD) -and
              ($null -eq $templateD) -and
                          ($logFilesD -eq '%TEMP%\PAWDeploy') -and
                          ($null -eq $legacySecurityPropD) -and
@@ -1555,28 +1607,30 @@ try {
     }
 
     $isUpgrade = $installFolderExists -and $hasExistingConfig
+    $themeToInstall = 'Ocean'
     if ($PSBoundParameters.ContainsKey('Theme')) {
-        $themeToInstall = $Theme
-    }
-    else {
-        $themeToInstall = 'System'
-    }
-
-    if ([string]::Equals($themeToInstall, 'System', [System.StringComparison]::OrdinalIgnoreCase)) {
-        $themeToInstall = 'System'
-    }
-    elseif ($themeToInstall -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') {
-        throw "Invalid theme name '$themeToInstall'. Use a theme filename without its .json extension."
-    }
-    else {
-        $sourceThemePath = Join-Path $ScriptDir "PAWDeploy\Assets\Themes\$themeToInstall.json"
-        $installedThemePath = Join-Path $InstallPath "Assets\Themes\$themeToInstall.json"
-        if (-not (Test-Path -LiteralPath $sourceThemePath -PathType Leaf) -and
-            -not (Test-Path -LiteralPath $installedThemePath -PathType Leaf)) {
-            throw "Theme '$themeToInstall' was not found under PAWDeploy\Assets\Themes."
+        $themeToInstall = @('Ocean', 'Incident', 'Calm', 'Matrix') | Where-Object { $_ -eq $Theme } | Select-Object -First 1
+        if ($null -eq $themeToInstall) {
+            throw "Theme '$Theme' is not available. Choose Ocean, Incident, Calm or Matrix."
         }
     }
-    $themeToInstall = Resolve-PAWInstallThemeName -ThemeName $themeToInstall
+    elseif ($isUpgrade) {
+        $existingConfigPath = if (Test-Path -LiteralPath $destConfig -PathType Leaf) { $destConfig } else { $legacyConfig }
+        $existingConfig = Get-Content -LiteralPath $existingConfigPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $configuredTheme = Get-PAWJsonPropertyValue -Object $existingConfig.Settings.Configuration -Name 'UITheme'
+        if (-not [string]::IsNullOrWhiteSpace($configuredTheme) -and $configuredTheme -notin @('System', 'Dark', 'Light')) {
+            $themeToInstall = $configuredTheme
+        }
+    }
+    if ($themeToInstall -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') {
+        throw "Invalid PAWDeploy theme name '$themeToInstall'."
+    }
+    $sourceThemePath = Join-Path $ScriptDir "PAWDeploy\Assets\Themes\$themeToInstall.json"
+    $installedThemePath = Join-Path $InstallPath "Assets\Themes\$themeToInstall.json"
+    if (-not (Test-Path -LiteralPath $sourceThemePath -PathType Leaf) -and
+        -not (Test-Path -LiteralPath $installedThemePath -PathType Leaf)) {
+        throw "Theme '$themeToInstall' was not found under PAWDeploy\Assets\Themes."
+    }
 
     if ($isUpgrade -and -not $Force) {
         Write-Host -ForegroundColor Green "Note: Installation folder already exists: $InstallPath"
@@ -1730,7 +1784,7 @@ try {
                 $partPath = Join-Path $partPath $part
                 if (Test-Path -LiteralPath $partPath) {
                     $partItem = Get-Item -LiteralPath $partPath -Force -ErrorAction Stop
-                    if ($partItem.Attributes -band [IO.FileAttributes]::ReparsePoint) { $hasLink = $true; break }
+                    if (Test-PAWInstallUnsafeReparsePoint -Item $partItem) { $hasLink = $true; break }
                 }
             }
             if ($hasLink) {
@@ -1874,7 +1928,7 @@ try {
         $shouldSetImageLocation = (-not $isUpgrade) -or $PSBoundParameters.ContainsKey('ImageLocation')
         $shouldSetVMLocation = $PSBoundParameters.ContainsKey('VMLocation')
         if ($PSCmdlet.ShouldProcess($destConfig, 'Update Config.json install metadata values')) {
-            $result = Update-PAWConfigInstallMetadata -ConfigPath $destConfig -InstallPath $InstallPath -ImagesPath $ImagesPath -SetImageLocation:$shouldSetImageLocation -VMLocation $VMLocation -SetVMLocation:$shouldSetVMLocation
+            $result = Update-PAWConfigInstallMetadata -ConfigPath $destConfig -InstallPath $InstallPath -ImagesPath $ImagesPath -SetImageLocation:$shouldSetImageLocation -VMLocation $VMLocation -SetVMLocation:$shouldSetVMLocation -SourceConfigPath (Join-Path $ScriptDir 'PAWDeploy\Config\Config.json')
             if ($result.UpdatedCount -gt 0) {
                 $result.Changes | ForEach-Object { $configChangeLog.Add($_) }
                 Write-Host -ForegroundColor Green "Updated Config.json install metadata values. Updated entries: $($result.UpdatedCount)"

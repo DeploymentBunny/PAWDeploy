@@ -19,9 +19,9 @@ Start with [Getting started](GettingStarted.md) for a step-by-step deployment.
 | OS/Edge baseline and LGPO import | CLI | CLI and menu actions |
 | WDAC policy and Run Script import | CLI | CLI and menu actions |
 | VHDX import | UI and CLI | UI, CLI and menu action |
-| WIM conversion and VM removal | CLI | UI and CLI |
-| ASR master list editor | CLI | UI and CLI |
-| Menu | New PAW, Configuration, Templates, Applications/Bundles, PowerShell Prompt, Logs and Help | Full menu |
+| WIM conversion and VM removal | UI and CLI | UI and CLI |
+| ASR master list editor | UI and CLI | UI and CLI |
+| Menu | Integrated pages without the resource import menu | Integrated pages and resource import menu |
 
 ## Requirements
 
@@ -39,15 +39,15 @@ network preparation and deployment checks.
 
 ## Installation
 
-Extract the Community ZIP and run the installer from its root in an elevated
-PowerShell session:
+Run the installer from the repository root in an elevated PowerShell session:
 
 ```powershell
 .\Install-PAWDeploy.ps1 -Path 'C:\PAWDeploy'
 ```
 
 The installer creates the image destination but does not copy an image. Use
-`-ImageLocation`, `-VMLocation` and `-Theme` to customize paths and appearance.
+`-ImageLocation` and `-VMLocation` to customize paths. Choose Ocean, Incident,
+Calm or Matrix with `-Theme` or in Configuration; Ocean is the default.
 It preserves user-managed configuration and resources on upgrade. Installation
 shortcuts are created under `<InstallPath>\ShortCuts` and in the Start menu;
 they use the PowerShell installation that ran the installer. See the
@@ -57,7 +57,8 @@ parameters and `-WhatIf`.
 Open the installed `PAWMenu.ps1` as administrator. Menu-launched tools and the
 PowerShell Prompt use the same PowerShell installation as the menu. The prompt
 opens in the installation root with the PAW utility and application manager
-modules loaded.
+modules loaded. The Ocean sidebar groups Configuration and Tools into expandable
+menus; the tools open as pages in the main window.
 
 ## Prepare and deploy a PAW
 
@@ -76,7 +77,7 @@ modules loaded.
    [Application Manager guide](PAWDeploy/Docs/ApplicationManager.md) explains application
    sources, caching, bundles and transfer.
 4. Run `.\Tools\Invoke-PAWConfigValidation.ps1` from the installation root and
-   resolve any reported problems. Open **New PAW**, select the active template,
+   resolve any reported problems. Open **Deploy**, select the active template,
    review its settings and build the VM. See the
    [deployment UI](PAWDeploy/Docs/PAWDeployUI.md) and [deployment engine](PAWDeploy/Docs/New-PAWVM.md)
    guides for options and preflight checks.
@@ -103,9 +104,9 @@ describes overrides and WDAC activation.
 
 ## Tools and documentation
 
-The menu provides **New PAW**, **Configuration**, **Templates**,
-**Applications/Bundles**, **PowerShell Prompt**, **Logs**, **Help** and
-**Close**. Tools can also be started from the installation's `Tools` folder or
+The menu provides **Deploy**, **Configuration**, **Templates**, **Applications**,
+**Edit ASR Rules**, **Convert WIM 2 VHDX**, **Remove PAW**, **PowerShell Prompt**,
+**Logs**, **Help** and **Close**. Tools can also be started from the installation's `Tools` folder or
 their installed shortcuts. See the [Community menu guide](PAWDeploy/Docs/PAWMenuCommunity.md)
 and [command-line walkthrough](PAWDeploy/Docs/CommandlineSamples.md).
 

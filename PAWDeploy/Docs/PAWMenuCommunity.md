@@ -2,7 +2,7 @@
 
 ## Overview
 
-Startup and tool launches are logged to `%TEMP%\PAWDeploy\PAWMenuCommunity.log`,
+Startup is logged to `%TEMP%\PAWDeploy\PAWMenuCommunity.log`,
 including when this edition is installed as `PAWMenu.ps1`.
 
 `PAWMenuCommunity.ps1` is the source script for the Community edition's Windows Forms launcher. The build process installs it as `PAWMenu.ps1`, so run the installed name from the PAWDeploy folder:
@@ -11,11 +11,14 @@ including when this edition is installed as `PAWMenu.ps1`.
 .\PAWMenu.ps1
 ```
 
-The Community menu provides **New PAW**, **Configuration**, **Templates**,
-**Applications/Bundles** and **PowerShell Prompt**. **Logs**, **Help** and
-**Close** remain available; other menu buttons are not shown.
+The Community menu hosts **Deploy**, **Templates**, **Applications**,
+**Configuration**, **Edit ASR Rules**, **Convert WIM 2 VHDX**, **Remove PAW**,
+**Logs** and **Help** as pages. Switching pages retains their state.
+The Enterprise resource import menu is not shown in Community; template and
+application import/export and the resource import CLI tools remain available.
+Deploy, WIM conversion and VM removal require an elevated menu.
 
-**PowerShell Prompt** is enabled on the left below **Applications/Bundles**.
+**PowerShell Prompt** is available under **Tools** in the sidebar.
 It opens an administrator console using the menu's PowerShell installation (UAC approval may be required)
 in the PAWDeploy installation root, imports `PAWUtility` and
 `PAWApplicationManager`, and prints
@@ -26,26 +29,12 @@ the same width and half the height. An explicit classic console host prevents
 Windows Terminal tab placement. After successful import it also prints
 `PAWUtility module loaded.` and `PAWApplicationManager module loaded.` in green.
 
-When enabled, a menu action opens its corresponding UI from `Tools` in a separate,
-hidden process using the same PowerShell installation as the menu. The menu displays **Opening...** centered in the header until it detects
-the tool window and reports a startup error if the process exits early.
-The tool opens at the menu's exact position on the
-same monitor.
-
-The installed background image stretches across the entire client area in both
-themes, without a ribbon. The window size and two-column action layout are unchanged.
-The tool name at the top left, horizontal toolkit logo at the top right, and
-DeploymentBunny and white Community Truesec logos at the bottom left are overlays,
-with transparent backgrounds and 20-pixel side margins.
-Help and Close are
-grouped at the bottom right.
-The left column contains New PAW, Configuration, Templates,
-Applications/Bundles and PowerShell Prompt. **Logs**, **Help** and **Close**
-are grouped in the footer. Both editors also have command-line alternatives.
-All windows use the
-toolkit App-Icon. **Help** opens the documentation reader and lists all Markdown
-guides in `Docs`; **Close** is at the bottom right. Help is available in both
-editions and uses the same 1344 x 756 window size.
+The Ocean sidebar groups Configuration and Tools into expandable menus.
+Home centers the toolkit logo, welcome message and Deploy action. The title
+and version are at the upper left; DeploymentBunny and Community logos remain
+at the lower left. **Logs**, **Help** and **Close** are in the footer.
+Standalone tool windows remain available. Deployment and WIM conversion use
+separate PowerShell consoles for their operations.
 
 Titles use `PAWDeploy Toolkit - <version> - <script filename> - <script folder>`. In an installed
 Community package the filename is `PAWMenu.ps1`.

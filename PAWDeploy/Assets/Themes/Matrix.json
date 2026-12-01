@@ -1,0 +1,22 @@
+{
+  "Name": "Matrix",
+  "BackgroundImage": "",
+  "HomeBackgroundImage": "ThemeMatrix.jpg",
+  "Background": "#021B14",
+  "Panel": "#063629",
+  "Field": "#04271D",
+  "Border": "#268C62",
+  "ReadOnly": "#063629",
+  "Selection": "#32E799",
+  "SelectionText": "#002016",
+  "Text": "#F0FFF8",
+  "MutedText": "#B3DCC9",
+  "Heading": "#FFFFFF",
+  "Accent": "#32E799",
+  "AccentText": "#002016",
+  "ButtonHover": "#0A4B37",
+  "ButtonBorder": "#268C62",
+  "ButtonPressed": "#126449",
+  "AccentHover": "#67F3B3",
+  "AccentPressed": "#1FC47C"
+}

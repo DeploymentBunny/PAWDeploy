@@ -4,26 +4,25 @@
 
 `PAWMenu.ps1` is the Enterprise edition's Windows Forms launcher for the PAWDeploy tools. It provides a central menu for opening the deployment UI, VM removal UI, configuration editor, and WIM-to-VHDX conversion UI.
 
-Each menu action starts its corresponding script from `Tools` in a separate,
-hidden process using the same PowerShell installation as the menu. The tool opens directly over the menu on the same
-monitor. The menu displays **Opening...** centered in the header until it detects the tool window,
-ignores additional tool launches during that wait, and reports a startup error
-if the process exits before opening a window. The log records how long it took
-to detect the window.
+Deploy, Applications, Templates, Configuration, Edit ASR Rules, Convert WIM 2 VHDX,
+Remove PAW, Logs and Help open as pages in the Enterprise menu. Switching pages
+retains their state. Deploy, the WIM converter and VM removal require the menu
+to run elevated. The deployment process, PowerShell Prompt and conversion process
+use separate consoles. The individual
+tools remain available for standalone use.
 
 Startup and tool launches are logged to `%TEMP%\PAWDeploy\PAWMenu.log`.
 
-The installed background image stretches across the entire client area in both
-themes, without a ribbon. The window size is unchanged. The tool name at the top
-left, horizontal toolkit logo at the top right and white Enterprise Truesec logo at
-the bottom left are overlays. The bottom logo remains 20 pixels from the edges.
-Action buttons retain their two-column positions, and Logs, Help and
-Close are grouped at the bottom right.
-The left column contains New PAW, Configuration, Templates,
-Convert WIM 2 VHDX, Applications / Bundles, Remove PAW and
-PowerShell Prompt, in that order.
-All Import actions are in the right column: OS Baseline, Edge Baseline, LGPO,
-Run Scripts, WDAC Policy and VHDX.
+The Ocean menu has a left navigation bar for Home, Deploy, Templates,
+Applications, Import, Configuration and Tools. Import groups OS Baseline, Edge
+Baseline, LGPO, Run Scripts, WDAC Policy and VHDX. Configuration groups the
+configuration and ASR editors; Tools groups the WIM converter, removal tool and
+PowerShell Prompt. Expand or collapse these groups in the sidebar. The title and
+version are left-aligned at the upper left, with the
+existing toolkit and Enterprise logos retained. Home centers the toolkit logo,
+welcome text and a prominent Deploy action relative to the background image;
+Applications remains in the sidebar. The Home background image follows the
+selected theme and is hidden when another page is open.
 **Edit ASR Rules** opens the [ASR rule editor](PAWASREditorUI.md).
 **Logs** opens the [log viewer](PAWLogsUI.md) in both editions.
 **Help** remains in the footer;
@@ -36,7 +35,7 @@ baselines, installing `Scripts\Tools\LGPO.exe`. Import baselines before LGPO.
 Replacement is unchecked by default and requires confirmation.
 The same [three CLI import tools](Import-PAWSecurityBaseline.md) can be run independently.
 
-**Import Run Scripts** on the left selects multiple `.ps1` files for configured
+**Import Run Scripts** selects multiple `.ps1` files for configured
 Resources\CustomScripts. Existing filenames require explicit replacement approval.
 No imported script is run. See [SampleScripts](SampleScripts.md).
 
@@ -51,7 +50,7 @@ configured `VHDFolder` from `Config.json`. Existing files require explicit
 replacement approval. The same operation is available from
 [Import-PAWVHDX.md](Import-PAWVHDX.md).
 
-**PowerShell Prompt**, on the left below **Remove PAW**, opens an
+**PowerShell Prompt**, under **Tools**, opens an
 administrator console using the menu's PowerShell installation (UAC approval may be required).
 It starts in the PAWDeploy installation root, imports `PAWUtility` and
 `PAWApplicationManager`, and prints
@@ -77,7 +76,7 @@ Run the script from the installed PAWDeploy folder:
 
 The menu has no command-line parameters. Select a tool to open it, or select **Close** to exit.
 Select **Help** to open the documentation reader, which lists all Markdown guides
-in `Docs`. It uses the same 1344 x 756 window size and menu position.
+in `Docs` inside the menu.
 
 ## Related documentation
 

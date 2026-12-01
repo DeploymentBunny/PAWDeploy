@@ -191,7 +191,7 @@ the reference image or by policy.
 
 Use `Tools\Invoke-PAWASRSettings.ps1` to list, add, edit and remove entries.
 The [Edit ASR Rules editor](PAWASREditorUI.md) provides the same operations
-in Enterprise Edition. Both edit the list only; they do not change Defender on
+in both editions. Both edit the list only; they do not change Defender on
 the host or existing VMs. The editor increments the patch version after a
 successful change and validates the whole list before replacing the file.
 Removing the last rule is not allowed.
@@ -255,7 +255,7 @@ When you run `New-PAWVM.ps1`, the script reads `Config.json` and the selected JS
 3. Mounts the VM's new disk to stage Windows unattended setup data, the deployment-completion marker, optional `ExtraFolder` content, and baseline files when a `SecurityBaselineLocation` is configured and `-SkipSecurityBaseLine` is not set. Staging requires clean Panther and Setup\Scripts paths in the offline image.
 4. Starts the VM and waits for Windows setup and PowerShell Direct readiness.
 5. Configures the guest through PowerShell Direct, including virtual TPM/BitLocker (unless disabled), VBS and Credential Guard, and temporary first-boot autologon. It restarts the VM, then checks the guest for pending restarts (Component Based Servicing or Windows Update). If one is pending, it performs up to two extra controlled restarts so the guest does not restart itself later in the deployment. It then waits for encryption to complete when encryption is enabled. If the guest still restarts unexpectedly, PowerShell Direct reconnects for up to five minutes, and shutdown requests made while the guest restarts (`0x800706B5`) are repeated.
-6. Applies the Shielded VM policy unless the template disables it or `-SkipShielding` is specified, runs the selected post-deployment script unless `-SkipRunScript` is set, installs configured applications when the required app-install files are present and `-SkipApplication` is not set, and applies baselines when template `ApplySecurityBaseline` is `True` and files were staged.
+6. Applies the Shielded VM policy unless the template disables it or `-SkipShielding` is specified, installs configured applications when the required app-install files are present and `-SkipApplication` is not set, runs the selected post-deployment script unless `-SkipRunScript` is set, and applies baselines when template `ApplySecurityBaseline` is `True` and files were staged. The script is still attempted if application installation is skipped or reports failures.
 7. Removes and verifies temporary autologon values and staged setup files, removes guest staging folders unless `-SkipGuestFolderCleanup` is set, and cleans host staging artifacts. Then it stops the VM and creates a VM Connect shortcut unless `-SkipLink` is set. `-StartPAW` starts it after successful deployment; `-ConnectPAW` also launches VMConnect.
 
 All three shutdown points (restart, shielding and final shutdown) wait until
@@ -386,7 +386,7 @@ Every script parameter is in the default parameter set; no named parameter sets 
 | `-OSDAdapter0Gateways` | String | No | Defaults to `DHCP` when the IP parameter is omitted. |
 | `-OSDAdapter0DNS1` | String | No | Defaults to `DHCP` when the IP parameter is omitted. |
 | `-OSDAdapter0DNS2` | String | No | Defaults to `DHCP` when the IP parameter is omitted. |
-| `-OSDAdapter0SubnetMaskPrefix` | String | No | Defaults to `DHCP` when the IP parameter is omitted. |
+| `-OSDAdapter0SubnetMaskPrefix` | String | For static IPv4 | Use only the prefix length, from `0` to `32` (e.g. `24`, not `192.168.123.0/24`). Ignored when using DHCP. |
 | `-AdminPassword` | SecureString | No | Prompts interactively when omitted (unless the UI's short-lived credential file supplies it). |
 | `-DomainJoinAccount` | String | No | Prompts for Domain deployments when omitted. Username only; `@`, `\`, and `/` are rejected. |
 | `-DomainJoinAccountPassword` | SecureString | No | Prompts for Domain deployments when no password was supplied. |

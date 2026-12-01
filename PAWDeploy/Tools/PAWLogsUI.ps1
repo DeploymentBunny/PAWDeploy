@@ -2,7 +2,7 @@
 .SYNOPSIS
     Displays, filters and deletes PAWDeploy logs.
 .NOTES
-    Version : 2.0.0.2
+    Version : 2.0.0.3
     Author  : The Fantastic PAWDeploy Team
 #>
 [CmdletBinding()]
@@ -10,7 +10,8 @@ param(
     [int]$WindowX,
     [int]$WindowY,
     [string]$LogFolder,
-    [switch]$CreateOnly
+    [switch]$CreateOnly,
+    [object]$HostPanel
 )
 $ErrorActionPreference = 'Stop'
 $script:PAWEdition = 'Community'
@@ -18,25 +19,40 @@ $root = Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $root 'Functions\PAWUtility\PAWUtility.psd1') -ErrorAction Stop
 Import-Module (Join-Path $root 'Functions\PAWUIUtility\PAWUIUtility.psd1') -ErrorAction Stop
 Add-Type -AssemblyName System.Windows.Forms
-$script:PAWToolTitle = Set-PAWScriptTitle -ScriptPath $PSCommandPath
+if ($PSBoundParameters.ContainsKey('HostPanel') -and $HostPanel -isnot [System.Windows.Forms.Panel]) {
+    throw 'HostPanel must be a Windows Forms panel.'
+}
+if ($HostPanel -and $CreateOnly) { throw 'CreateOnly cannot be combined with HostPanel.' }
+$script:PAWToolTitle = if ($HostPanel) { '' } else { Set-PAWScriptTitle -ScriptPath $PSCommandPath }
 if (-not $PSBoundParameters.ContainsKey('LogFolder')) {
     if ([string]::IsNullOrWhiteSpace($env:TEMP)) { throw 'TEMP is not set; unable to locate PAWDeploy logs.' }
     $LogFolder = Join-Path $env:TEMP 'PAWDeploy'
 }
 
-$form = New-Object Windows.Forms.Form
-$form.Text = $script:PAWToolTitle
-$form.Size = New-Object Drawing.Size(1344, 756)
-$form.MinimumSize = $form.Size
-$form.StartPosition = 'CenterScreen'
-if ($PSBoundParameters.ContainsKey('WindowX') -and $PSBoundParameters.ContainsKey('WindowY')) {
-    $form.StartPosition = 'Manual'
-    $form.Location = New-Object Drawing.Point($WindowX, $WindowY)
+if ($HostPanel) {
+    $form = $HostPanel.FindForm()
+    if ($null -eq $form) { throw 'The log viewer host must belong to a form.' }
+    $container = $HostPanel
+    $hostFont = New-Object Drawing.Font('Segoe UI', 10)
+    $container.Font = $hostFont
+    $container.Add_Disposed({ $hostFont.Dispose() }.GetNewClosure())
 }
-$form.Font = New-Object Drawing.Font('Segoe UI', 10)
-$form.Add_Disposed({ param($sender, $eventArgs) $sender.Font.Dispose() })
-$form.Icon = Get-PAWWindowIcon
-$form.Add_Disposed({ param($sender, $eventArgs) $sender.Icon.Dispose() })
+else {
+    $form = New-Object Windows.Forms.Form
+    $form.Text = $script:PAWToolTitle
+    $form.Size = New-Object Drawing.Size(1344, 756)
+    $form.MinimumSize = $form.Size
+    $form.StartPosition = 'CenterScreen'
+    if ($PSBoundParameters.ContainsKey('WindowX') -and $PSBoundParameters.ContainsKey('WindowY')) {
+        $form.StartPosition = 'Manual'
+        $form.Location = New-Object Drawing.Point($WindowX, $WindowY)
+    }
+    $form.Font = New-Object Drawing.Font('Segoe UI', 10)
+    $form.Add_Disposed({ param($sender, $eventArgs) $sender.Font.Dispose() })
+    $form.Icon = Get-PAWWindowIcon
+    $form.Add_Disposed({ param($sender, $eventArgs) $sender.Icon.Dispose() })
+    $container = $form
+}
 
 $logLabel = New-PAWUiLabel -Text 'Log files' -X 20 -Y 82
 $list = New-Object Windows.Forms.ListBox
@@ -230,18 +246,56 @@ $auto.Add_CheckedChanged({
 })
 $timer.Tag = $state
 $timer.Add_Tick({ param($sender, $eventArgs) & $sender.Tag.Refresh $sender.Tag })
-$form.Add_Disposed({ param($sender, $eventArgs) $sender.Tag.Timer.Dispose() })
-$form.Controls.AddRange(@($logLabel, $list, $levelLabel, $level, $sinceLabel, $since,
+if ($HostPanel) { $container.Add_Disposed({ $timer.Dispose() }.GetNewClosure()) }
+else { $form.Add_Disposed({ param($sender, $eventArgs) $sender.Tag.Timer.Dispose() }) }
+$container.Controls.AddRange(@($logLabel, $list, $levelLabel, $level, $sinceLabel, $since,
     $untilLabel, $until, $searchLabel, $search, $apply, $auto, $content, $refresh, $delete, $deleteAll, $copy, $status))
-$form.Tag = $state
+if (-not $HostPanel) { $form.Tag = $state }
 $returnForm = $false
+$pageReady = $false
 try {
-    Add-PAWUiRibbon -Form $form -ScriptPath $PSCommandPath -CloseButton $close
-    $form.Controls['PAWRibbon'].Controls['PAWRibbonTitle'].Text = 'PAW Logs'
-    Set-PAWUiTheme -Control $form
+    if ($HostPanel) {
+        $close.Dispose()
+        Set-PAWUiTheme -Control $container
+        $logLabel.Location = New-Object Drawing.Point(10, 10)
+        $list.Location = New-Object Drawing.Point(10, 40)
+        $list.Size = New-Object Drawing.Size(220, 380)
+        $levelLabel.Location = New-Object Drawing.Point(240, 10)
+        $level.Location = New-Object Drawing.Point(240, 40)
+        $level.Width = 100
+        $sinceLabel.Location = New-Object Drawing.Point(350, 10)
+        $since.Location = New-Object Drawing.Point(350, 40)
+        $untilLabel.Location = New-Object Drawing.Point(495, 10)
+        $until.Location = New-Object Drawing.Point(495, 40)
+        $searchLabel.Location = New-Object Drawing.Point(640, 10)
+        $search.Location = New-Object Drawing.Point(640, 40)
+        $search.Width = 200
+        $apply.Location = New-Object Drawing.Point(850, 37)
+        $apply.Size = New-Object Drawing.Size(160, 30)
+        $content.Location = New-Object Drawing.Point(240, 80)
+        $content.Size = New-Object Drawing.Size(780, 340)
+        $x = 10
+        foreach ($button in @($refresh, $delete, $deleteAll, $copy)) {
+            $button.Location = New-Object Drawing.Point($x, 430)
+            $button.Size = New-Object Drawing.Size(150, 30)
+            $x += 160
+        }
+        $auto.Location = New-Object Drawing.Point(700, 435)
+        $status.Location = New-Object Drawing.Point(10, 470)
+        $status.Size = New-Object Drawing.Size(1000, 25)
+    }
+    else {
+        Add-PAWUiRibbon -Form $form -ScriptPath $PSCommandPath -CloseButton $close
+        $form.Controls['PAWRibbon'].Controls['PAWRibbonTitle'].Text = 'PAW Logs'
+        Set-PAWUiTheme -Control $form
+    }
     $list.ItemHeight = [Math]::Max(32, [Windows.Forms.TextRenderer]::MeasureText('Ag', $list.Font).Height + 12)
     & $state.Refresh $state
+    if ($HostPanel) { $pageReady = $true; return }
     if ($CreateOnly) { $returnForm = $true; return $form }
     $null = $form.ShowDialog()
 }
-finally { if (-not $returnForm) { $form.Dispose() } }
+finally {
+    if ($HostPanel) { if (-not $pageReady) { $timer.Dispose() } }
+    elseif (-not $returnForm) { $form.Dispose() }
+}

@@ -1,0 +1,22 @@
+{
+  "Name": "Ocean",
+  "BackgroundImage": "",
+  "HomeBackgroundImage": "ThemeOcean.jpg",
+  "Background": "#0B1D2E",
+  "Panel": "#163449",
+  "Field": "#10283B",
+  "Border": "#4C7188",
+  "ReadOnly": "#163449",
+  "Selection": "#35C6D0",
+  "SelectionText": "#0B1D2E",
+  "Text": "#F2F8FC",
+  "MutedText": "#B9D2DF",
+  "Heading": "#FFFFFF",
+  "Accent": "#35C6D0",
+  "AccentText": "#092333",
+  "ButtonHover": "#234E64",
+  "ButtonBorder": "#4C7188",
+  "ButtonPressed": "#315F74",
+  "AccentHover": "#73DDE2",
+  "AccentPressed": "#1EA6B1"
+}

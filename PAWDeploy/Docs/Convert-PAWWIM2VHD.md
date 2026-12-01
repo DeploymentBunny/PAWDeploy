@@ -16,7 +16,7 @@ PAWDeploy creates each PAW virtual machine from a template `.vhdx` image. Before
 
 If you have a `.wim` file (for example, exported from a reference machine, obtained from a deployment solution, or extracted from a Windows ISO), this script turns it into a bootable virtual disk for use as a template.
 
-> **Edition:** The command-line converter is included in both editions. The graphical converter is Enterprise only.
+> **Edition:** Both the command-line and graphical converters are included in both editions.
 
 You would typically run this script:
 

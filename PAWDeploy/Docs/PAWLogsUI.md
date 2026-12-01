@@ -3,6 +3,7 @@
 **Logs** is available next to Help and Close in the Community and Enterprise menus. The viewer
 reads `.log` files from the current user's `%TEMP%\PAWDeploy` folder.
 This is the TEMP folder of the account running the toolkit.
+In both editions the viewer opens as a menu page.
 For another account or a saved collection, start the viewer with:
 
 ```powershell

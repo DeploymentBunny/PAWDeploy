@@ -1,0 +1,23 @@
+{
+  "Name": "Incident",
+  "BackgroundImage": "",
+  "HomeBackgroundImage": "ThemeIncident.jpg",
+  "Background": "#1A0D10",
+  "Panel": "#31171C",
+  "Field": "#281217",
+  "Border": "#A35C63",
+  "ReadOnly": "#31171C",
+  "Selection": "#B82735",
+  "SelectionText": "#FFFFFF",
+  "Text": "#FFF4F3",
+  "MutedText": "#E3C5C6",
+  "Heading": "#FFFFFF",
+  "Accent": "#B82735",
+  "AccentForeground": "#FF9296",
+  "AccentText": "#FFFFFF",
+  "ButtonHover": "#4A2229",
+  "ButtonBorder": "#A35C63",
+  "ButtonPressed": "#5B2930",
+  "AccentHover": "#A31F2C",
+  "AccentPressed": "#821822"
+}

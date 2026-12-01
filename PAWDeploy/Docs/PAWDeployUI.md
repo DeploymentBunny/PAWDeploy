@@ -51,7 +51,7 @@ UI preferences are stored in `%TEMP%\PAWDeploySettings\PAWDeployUI.settings`. UI
 
 If there are no active templates, New PAW still opens and explains why deployment
 is unavailable. Create or activate a template in **Templates**, then reopen New
-PAW. Build and Copy CMD remain disabled until an active template is selected and
+PAW (return to the Deploy page in the Enterprise menu). Build and Copy CMD remain disabled until an active template is selected and
 the Hyper-V switches have loaded.
 
 ---
@@ -76,7 +76,10 @@ Start-Process @params
 
 > The form title is **"PAWDeploy Toolkit - &lt;version&gt; - PAWDeployUI.ps1"**.
 
-After **Build**, the form closes and the deployment runs in a classic PowerShell
+In both menus, **Deploy** opens a two-column page without another UI
+window. The page retains its inputs when switching views. After a successful
+**Build**, it returns to Home and clears the password fields; the main menu stays
+open. The standalone form closes after Build. The deployment runs in a classic PowerShell
 console rather than a Windows Terminal tab. It stays on the form's monitor,
 with the same width and half the height, aligned to the form's bottom edge.
 When launched from PAWMenu, this places the console over the lower half of the
@@ -211,7 +214,7 @@ These fields appear automatically when the selected template is configured for d
 | Field | Example |
 |---|---|
 | **IP Address** | `192.168.10.50` |
-| **Subnet** | `24` |
+| **Subnet Prefix (0-32)** | `24` (prefix length only, not a CIDR network) |
 | **DNS1** | `192.168.10.1` |
 | **DNS2** | `8.8.8.8` |
 | **Gateway** | `192.168.10.1` |
@@ -272,7 +275,7 @@ The deployment sequence follows the engine workflow:
 2. Mounts the source image and stages unattended setup, optional ExtraFolder content, and configured baseline files.
 3. Starts the VM and waits for Windows setup and PowerShell Direct readiness.
 4. Applies guest hardening, including VBS/Credential Guard and BitLocker unless disabled, then applies shielding when enabled.
-5. Runs the selected `RunScript`, then PAWAppInstall when enabled and configured, then applies baselines when the template enables them.
+5. Runs PAWAppInstall when enabled and configured, then the selected `RunScript`, then applies baselines when the template enables them. RunScript is still attempted if application installation is skipped or reports failures.
 6. Removes staging folders unless cleanup is skipped and creates a VM Connect shortcut unless skipped.
 7. Leaves the VM stopped unless `-StartPAW` or `-ConnectPAW` was requested.
 
@@ -316,7 +319,7 @@ If you click **Build** before filling in all required fields, the tool highlight
 7. Administrator Password: *(your secure password)*
 8. Untick **Use DHCP** and enter:
    - IP Address: `10.0.20.50`
-   - Subnet: `24`
+   - Subnet Prefix (0-32): `24`
    - DNS1: `10.0.20.10`
    - Gateway: `10.0.20.1`
 9. Domain Username: `SvcJoin`

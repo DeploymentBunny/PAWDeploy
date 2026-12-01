@@ -80,9 +80,6 @@ Settings.Configuration.InstallFolder - PAWDeploy installation folder.
 .PARAMETER VHDFolder
 Settings.Configuration.VHDFolder - folder containing reference VHD/VHDX files.
 
-.PARAMETER SecurityBaseLineFolder
-Settings.Configuration.SecurityBaseLineFolder - folder containing security baselines.
-
 .PARAMETER LogFilesFolder
 Settings.Configuration.LogFilesFolder - folder for PAWDeploy log files.
 
@@ -113,7 +110,7 @@ Updates the Hyper-V defaults and displays the resulting settings.
 Shows what would change without writing Config.json.
 
 .NOTES
-    Version : 2.0.0.4
+    Version : 2.0.0.5
     Author  : The Fantastic PAWDeploy Team
     Requires: PowerShell 5.1+.
     Safety  : Supports -WhatIf and -Confirm.
@@ -200,10 +197,6 @@ Param(
     [string]$VHDFolder,
 
     [Parameter(Mandatory = $false)]
-    [ValidateNotNullOrEmpty()]
-    [string]$SecurityBaseLineFolder,
-
-    [Parameter(Mandatory = $false)]
     [ValidateScript({
         $expectedPath = Join-Path $env:TEMP 'PAWDeploy'
         if ($_ -ne '%TEMP%\PAWDeploy' -and -not [string]::Equals($_, $expectedPath, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -239,10 +232,9 @@ $SettingMap = [ordered]@{
     UserLocale             = 'OperatingSystemConfiguration'
     InstallFolder          = 'Configuration'
     VHDFolder              = 'Configuration'
-    SecurityBaseLineFolder = 'Configuration'
     LogFilesFolder         = 'Configuration'
 }
-$FolderSettings = @('VMFolder', 'InstallFolder', 'VHDFolder', 'SecurityBaseLineFolder', 'LogFilesFolder')
+$FolderSettings = @('VMFolder', 'InstallFolder', 'VHDFolder', 'LogFilesFolder')
 $CultureSettings = @('SystemLocale', 'UILanguage', 'UserLocale')
 
 function Get-PAWConfigSettingList {

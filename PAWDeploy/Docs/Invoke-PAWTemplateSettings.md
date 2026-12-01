@@ -33,7 +33,7 @@ Setting values also complete with Tab, using the same choices as the template gr
 | `-VHDFile` | `.vhdx` files in the configured `VHDFolder` |
 | `-RunScript` | `NA` and `.ps1` files in `Resources\CustomScripts` |
 | `-WDACPolicyFile` | `NA` and XML filenames directly in `Resources\WDACPolicies` |
-| `-SecurityBaselineLocation` | Folders in the configured `SecurityBaseLineFolder` |
+| `-SecurityBaselineLocation` | Folders in `Resources\SecurityBaselines` |
 | `-VMSwitch` | Hyper-V virtual switches |
 
 Values that start with the typed text are offered first. If none do, values that contain the text are offered, so `-TimeZoneName Europe<Tab>` finds `W. Europe Standard Time`. Folders are read from the `Config\Config.json` below the parent installation folder. `-VMSwitch` completion requires Hyper-V and an elevated session (or membership in Hyper-V Administrators). The first `-VMSwitch` completion in a session can take several seconds while the Hyper-V module loads.
@@ -157,7 +157,7 @@ Template settings can be used with `-New`, `-Clone`, and `-Edit`.
 | `-VHDFile` | File name in `VHDFolder`, or full path | empty (must be set before deploying) |
 | `-RunScript` | Script name in `Resources\CustomScripts`, or `NA` to skip | `NA` |
 | `-WDACPolicyFile` | XML filename in `Resources\WDACPolicies`, or `NA` to skip | unset (no policy) |
-| `-SecurityBaselineLocation` | Folder name in `SecurityBaseLineFolder`, or full path | empty |
+| `-SecurityBaselineLocation` | Folder name in `Resources\SecurityBaselines`, or full path | empty |
 | `-TimeZoneName` | Windows time zone ID (`Get-TimeZone -ListAvailable`) | `Config.json` value or `W. Europe Standard Time` |
 | `-InputLocale` | Culture name (`sv-SE`) or keyboard identifier (`041d:0000041d`) | `Config.json` value or `en-US` |
 | `-SystemLocale`, `-UILanguage`, `-UserLocale` | Culture name, for example `en-US` | `Config.json` value or `en-US` |

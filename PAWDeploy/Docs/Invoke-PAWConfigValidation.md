@@ -17,7 +17,7 @@ Startup is logged to `%TEMP%\PAWDeploy\Invoke-PAWConfigValidation.log`.
 - Reports detected versions of the installed scripts:
   - Both editions: `New-PAWVM.ps1`, `PAWDeployUI.ps1`, both configuration/template editors (UI and CLI), `Import-PAWVHDX.ps1`, `PAWVHDXImportUI.ps1`, application tools, and `PAWMenu.ps1`.
   - WIM conversion (`Convert-PAWWIM2VHD.ps1`) and VM removal (`Remove-PAWVM.ps1`) command-line tools are checked in both editions.
-  - Enterprise-only graphical tools are checked when installed: `PAWRemoveVMUI.ps1` and `PAWWIM2VHDUI.ps1`.
+  - Graphical tools are checked when installed: `PAWRemoveVMUI.ps1` and `PAWWIM2VHDUI.ps1`.
 
 ## Usage
 

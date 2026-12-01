@@ -70,7 +70,7 @@ Meaning:
 - the **Windows operating system baseline** files go into `OS`
 - the **Microsoft Edge baseline** files go into `Edge`
 
-PAWDeploy resolves the template JSON `SecurityBaselineLocation` value against `Settings.Configuration.SecurityBaseLineFolder` in `Config.json` when the value is relative. Rooted paths are also accepted. The current Config.json default is `C:\PAWDeploy\Resources\SecurityBaselines`.
+PAWDeploy resolves relative template `SecurityBaselineLocation` values under the installation's fixed `Resources\SecurityBaselines` folder. Rooted template paths are also accepted.
 
 ---
 
@@ -204,7 +204,7 @@ Expand-Archive @expandEdgeParams
 
 ## How to Tell PAWDeploy to Use the Baseline
 
-The baseline root is configured in `Config.json` at `Settings.Configuration.SecurityBaseLineFolder` (the helper also accepts the legacy `SecurityBaselineFolder` spelling). The default is `C:\PAWDeploy\Resources\SecurityBaselines`, and baseline folders are under `PAWDeploy\Resources\SecurityBaselines`, not `PAWFiles`.
+The baseline root is the fixed `Resources\SecurityBaselines` folder under the installation, for example `C:\PAWDeploy\Resources\SecurityBaselines`, not `PAWFiles`.
 
 Each template JSON file that should use the baseline must contain:
 
@@ -235,7 +235,7 @@ If `ApplySecurityBaseline` is not the string `"True"`, the baseline is not appli
 }
 ```
 
-The relative value resolves under `Settings.Configuration.SecurityBaseLineFolder` to:
+The relative value resolves under `Resources\SecurityBaselines` to:
 
 ```text
 C:\PAWDeploy\Resources\SecurityBaselines\Windows11_24H2
@@ -295,7 +295,7 @@ The folder layout can be reused for another operating system, but the current `N
 1. Create a **similar folder structure** for that operating system
 2. Put the **OS baseline** into the `OS` subfolder
 3. Put the **Edge baseline** into the `Edge` subfolder
-4. Update the template JSON so `SecurityBaselineLocation` names the new baseline folder under `Settings.Configuration.SecurityBaseLineFolder`
+4. Update the template JSON so `SecurityBaselineLocation` names the new folder under `Resources\SecurityBaselines`
 
 ### Example folder structure for another operating system
 
@@ -355,7 +355,7 @@ Before deploying, confirm these four things:
 1. the baseline files were downloaded from Microsoft
 2. the Windows baseline was unzipped into `OS`
 3. the Edge baseline was unzipped into `Edge`
-4. the template JSON points to the correct `SecurityBaselineLocation` under the configured baseline root
+4. the template JSON points to the correct `SecurityBaselineLocation` under `Resources\SecurityBaselines`
 
 If all four are true, the template is ready to use the baseline.
 
@@ -413,7 +413,7 @@ That keeps the setup simple, predictable, and easy to troubleshoot.
 
 After baseline preparation, verify the following:
 
-1. `Settings.Configuration.SecurityBaseLineFolder` exists and contains the selected baseline subfolder (for example `Windows11_24H2`).
+1. `Resources\SecurityBaselines` exists under the installation and contains the selected baseline subfolder (for example `Windows11_24H2`).
 2. `OS` and `Edge` folders contain the expected `Scripts\Baseline-LocalInstall.ps1` files.
 3. Template `SecurityBaselineLocation` names the selected baseline folder (or an absolute path to it).
 4. Template `ApplySecurityBaseline` is set to `True`.

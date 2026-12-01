@@ -26,7 +26,7 @@ shown explicitly; unreadable metadata produces warnings and Unknown, not guesses
 
 The script is designed for situations where you want to:
 
-> **Edition:** The command-line tool is included in both editions. The graphical removal tool is Enterprise only.
+> **Edition:** Both the command-line and graphical removal tools are included in both editions.
 
 - remove a VM quickly from PowerShell
 - remove several VMs in one command

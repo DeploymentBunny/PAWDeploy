@@ -38,11 +38,13 @@ Running this script:
 - Copies `Resources\WDACPolicies` in both editions and preserves existing
   imported policy filenames during upgrades; new filenames are still copied.
 - Creates the default or custom image destination folder and updates configured image paths; it does **not** copy `.vhdx` files.
+- Refreshes the solution version metadata in `Config\Config.json` on upgrades,
+  while retaining the existing configuration and templates.
+- Uses the fixed `Resources\SecurityBaselines` folder and removes obsolete
+  configurable baseline-root settings during installation and upgrades.
 - Optionally sets the Hyper-V VM storage folder in `Config.json` with `-VMLocation`.
-- Saves the selected UI theme as `Settings.Configuration.UITheme` in `Config\Config.json`. The default and
-  `-Theme System` detect the Windows apps appearance setting and save the result
-  as `Dark` or `Light`; explicit `-Theme Dark` and `-Theme Light` pin those
-  palettes. Additional theme names resolve to JSON files in `Assets\Themes`.
+- Saves the selected UI theme as `Settings.Configuration.UITheme` in
+  `Config\Config.json` on installation and upgrade.
 - Validates that the chosen locations are on valid drives and writable.
 - Detects an **upgrade** when `-Path` contains `Config\Config.json` or the older root-level `Config.json`.
 - Preserves existing configuration/templates in `Config`, application definitions
@@ -98,7 +100,7 @@ $params = @{
 | `-Path` | String | No default; required unless `-SelfTest` is used | Install or uninstall path. Its drive must exist and its parent folder must be writable. |
 | `-ImageLocation` | String | No default; new install uses `<Path>\VHDFolder`; upgrade keeps the existing value unless supplied | Image destination folder. The installer creates the destination if needed and updates `Settings.Configuration.VHDFolder` when appropriate; it does not copy `.vhdx` files. |
 | `-VMLocation` | String | No default; omitted preserves the configured value | Sets `Settings.HyperV.VMFolder`. The destination drive and writable parent must exist. |
-| `-Theme` | String | Automatically detects Windows appearance on both install and upgrade | Overrides the detected theme. Tab completes `Dark` and `Light`; also accepts `System` or a custom theme filename from `Assets\Themes`. |
+| `-Theme` | String | Ocean | Selects Ocean, Incident, Calm or Matrix. Upgrades preserve the existing selection when omitted. |
 | `-Force` | Switch | Off | Skips upgrade confirmation. With `-Uninstall`, prompts separately before removing protected image folders under `-Path`. |
 | `-Uninstall` | Switch | Off | Removes installation contents at `-Path`, preserving image folders located under that path. Cannot be combined with `-ImageLocation`, `-VMLocation` or `-Theme`. |
 | `-SelfTest` | Switch | Off | Runs the built-in JSON path-update self-test and exits; `-Path` is ignored. |
@@ -133,7 +135,7 @@ By default, the script creates and uses:
 | `<Path>` | `New-PAWVM.ps1`, edition-specific menu and installation subfolders |
 | `<Path>\Config` | `Config.json` and all template JSON files directly in the same folder |
 | `<Path>\Settings\UITheme.json` | Legacy UI theme selection, read only when Config.json has no UITheme setting |
-| `<Path>\Assets\Themes` | External JSON theme palettes (`Dark.json`, `Light.json`, and custom themes) |
+| `<Path>\Assets\Themes` | External JSON theme palettes for Ocean, Incident, Calm and Matrix |
 | `<Path>\Tools` | Command-line tools and Windows Forms UI scripts |
 | `<Path>\Resources\ApplicationCatalog` | Application definitions |
 | `<Path>\Resources\ApplicationBundles` | Application bundles |
@@ -189,14 +191,12 @@ $params = @{
 
 ### Select a UI theme
 
-New installations automatically detect the Windows apps appearance setting and
-save the result as `Dark` or `Light`. Use `-Theme Dark` or `-Theme Light` to pin
-the theme for this installation; `-Theme System` performs the same detection.
-Upgrades also detect Windows appearance when `-Theme` is omitted, replacing any
-previous selection. Tab completion after `-Theme` suggests `Dark` and `Light`.
+New installations default to Ocean. Upgrades preserve the selected theme;
+legacy System, Dark and Light settings migrate to Ocean. The configuration
+editor can also change the selection; save and restart the application.
 
 ```powershell
-.\Install-PAWDeploy.ps1 -Path 'C:\PAWDeploy' -Theme Dark
+.\Install-PAWDeploy.ps1 -Path 'C:\PAWDeploy' -Theme Matrix
 ```
 
 ### Preview what will happen without making any changes

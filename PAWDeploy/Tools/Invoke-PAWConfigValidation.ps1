@@ -4,9 +4,8 @@
 
 .DESCRIPTION
     Invoke-PAWConfigValidation.ps1 reads Config\Config.json below the parent installation folder and reports on:
-      - Whether configured folders (HyperV, InstallFolder, VHDFolder,
-        SecurityBaseLineFolder, LogFilesFolder) resolve
-        to existing paths.
+      - Whether configured folders and Resources\SecurityBaselines resolve to
+        existing paths.
       - Discovered template JSON files and their parse state.
       - Discovered .vhdx files and basic read-access checks.
       - Solution version and installed script versions.
@@ -20,7 +19,7 @@
     to the console.
 
 .NOTES
-    Version : 2.0.0.5
+    Version : 2.0.0.6
     Author  : The Fantastic PAWDeploy Team
     Requires: PowerShell 5.1+.
     Files   : Config\Config.json must exist below the parent installation folder.
@@ -139,7 +138,6 @@ $pathNodeDefinitions = @(
     '/Settings/HyperV/VMLocation',
     '/Settings/Configuration/InstallFolder',
     '/Settings/Configuration/VHDFolder',
-    '/Settings/Configuration/SecurityBaseLineFolder',
     '/Settings/Configuration/LogFilesFolder',
     '/Settings/Configuration/LogFolder'
 )
@@ -170,6 +168,17 @@ foreach ($xpath in $pathNodeDefinitions) {
         Exists       = ($existsAsContainer -or $existsAsLeaf)
         ExistingType = $existingType
     }
+}
+
+$baselinePath = Join-Path (Split-Path -Parent $configFolder) 'Resources\SecurityBaselines'
+$baselineIsContainer = Test-Path -LiteralPath $baselinePath -PathType Container
+$baselineIsLeaf = Test-Path -LiteralPath $baselinePath -PathType Leaf
+$pathValidation += [PSCustomObject]@{
+    Node         = 'Resources\SecurityBaselines'
+    RawValue     = 'Resources\SecurityBaselines'
+    ResolvedPath = $baselinePath
+    Exists       = ($baselineIsContainer -or $baselineIsLeaf)
+    ExistingType = if ($baselineIsContainer) { 'Container' } elseif ($baselineIsLeaf) { 'Leaf' } else { 'Missing' }
 }
 
 $templateFolderResolved = $configFolder

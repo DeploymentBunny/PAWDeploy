@@ -1,6 +1,6 @@
 @{
     RootModule = 'PAWApplicationManager.psm1'
-    ModuleVersion = '2.0.0.20'
+    ModuleVersion = '2.0.0.21'
     GUID = '01bdb9ec-f115-4dad-8a3d-760fbfa33acc'
     Author = 'The Fantastic PAWDeploy Team'
     CompanyName = 'Truesec'

@@ -1,14 +1,14 @@
 {
   "Solution": {
     "Name": "PAWDeploy",
-    "Version": "2.0.0.43"
+    "Version": "2.0.0.47"
   },
   "Settings": {
     "SolutionVersion": {
       "Major": 2,
       "Minor": "0",
       "Build": 0,
-      "Revision": 43
+      "Revision": 47
     },
     "CustomerData": {
       "OrgName": "Corp",
@@ -33,9 +33,8 @@
     "Configuration": {
       "InstallFolder": "C:\\PAWDeploy",
       "VHDFolder": "C:\\PAWDeploy\\VHDFolder",
-      "SecurityBaseLineFolder": "C:\\PAWDeploy\\Resources\\SecurityBaselines",
       "LogFilesFolder": "%TEMP%\\PAWDeploy",
-      "UITheme": "System"
+      "UITheme": "Ocean"
     }
   }
 }

@@ -57,11 +57,11 @@ Application handling is enabled when the template `Application` setting is not
 
 1. **Before the VM is created**, `New-PAWVM.ps1` runs `Invoke-PAWApplicationDownload.ps1` against `Resources\ApplicationCatalog` and `Resources\ApplicationDownloads`. Missing installers or download errors warn and appear in the final report; an existing cache can still be staged. `-WhatIf` skips downloads.
 2. **While the image is mounted**, only selected AppInstall content and PAWUtility are staged at the paths above. Unrelated existing destination content is refused rather than overwritten. Staging failure warns and prevents application installation.
-3. **After security configuration and RunScript**, the host uses its frozen bundle
+3. **Before RunScript and baseline application**, the host uses its frozen bundle
    plan and invokes `Invoke-PAWInstallApplications.ps1 -Name <application>` in the
    VM in bundle order, including modules, Classic applications and components.
    Output is logged with the application name.
-4. Microsoft Security Baselines are attempted after the applications.
+4. The selected RunScript is attempted after application processing, followed by Microsoft Security Baselines.
 
 If an installation fails, deployment logs/reports the package name and reason
 and continues to the next package and later optional stages.

@@ -48,14 +48,14 @@
 
      8. Optionally applies the Shielded VM security policy.
 
-     9. Optionally executes a RunScript filename located in CustomScripts and logs
-         a warning if it returns a non-zero exit code.
-
-     10. Optionally installs the enabled applications in the selected Application Bundle
+     9. Optionally installs the enabled applications in the selected Application Bundle
          from Resources independently of ExtraFolder; only selected application files are
          staged into the guest; one at a
          time, in bundle order, from the source-specific staged payloads before
          the VM is completed.
+
+     10. Optionally executes a RunScript filename located in CustomScripts after
+         application installation and logs a warning if it returns a non-zero exit code.
 
      11. Optionally applies Microsoft Security Baselines (OS and, when present, Edge)
          from C:\SECBL inside the VM, using the Windows 11 -Win11DomainJoined or
@@ -101,8 +101,8 @@
     Secondary DNS server for the first network adapter.  Defaults to 'DHCP'.
 
 .PARAMETER OSDAdapter0SubnetMaskPrefix
-    Subnet mask prefix length (e.g. 24) for the first network adapter.
-    Defaults to 'DHCP'.
+    Required for a static IPv4 address. Enter only the prefix length (0-32),
+    such as 24, not a CIDR network. Ignored when using DHCP.
 
 .PARAMETER AdminPassword
     SecureString containing the local Administrator password to set inside the VM.
@@ -258,7 +258,7 @@
     Deploys a domain-joined PAW VM with a static IP configuration.
 
 .NOTES
-    Version : 2.0.0.22
+    Version : 2.0.0.24
     Author  : The Fantastic PAWDeploy Team
     Requires: PowerShell 5.1+, Hyper-V module, local Administrator privileges.
     Log file: %TEMP%\PAWDeploy\New-PAWVM.log
@@ -521,12 +521,17 @@ if ($Validate.IsPresent) {
 # PAWUtility provides all New-PAW*, Test-PAW*, Wait-PAW*, Invoke-PAWPSDirect, Resolve-*,
 # Get-PAWTemplateCollection, ConvertTo-PAW*OrNull, etc. used below.
 Import-Module -Global (Join-Path $PSScriptRoot 'Functions\PAWUtility') -ErrorAction Stop -Force
+if ($PSBoundParameters.ContainsKey('OSDAdapter0IPAddressList') -and $OSDAdapter0IPAddressList -ne 'DHCP' -and
+    -not (Test-PAWIPv4PrefixLength -PrefixLength $OSDAdapter0SubnetMaskPrefix)) {
+    throw "OSDAdapter0SubnetMaskPrefix requires a prefix length (0-32), such as '24', not '192.168.123.0/24'."
+}
+
 $LogFolder = Resolve-PAWLogFolder
 $LogPath = Join-Path $LogFolder 'New-PAWVM.log'
 Write-PAWLog -Message 'Deployment startup: reading script metadata.' -LogPath $LogPath
 $script:PAWToolTitle = Set-PAWScriptTitle -ScriptPath $PSCommandPath
 
-$SolutionVersion = '2.0.0.22'
+$SolutionVersion = '2.0.0.24'
 $BuildStartTime = Get-Date
 $ConfigDataFile = Join-Path $PSScriptRoot 'Config\Config.json'
 try {
@@ -1733,78 +1738,8 @@ try {
         catch { Write-PAWOptionalFailure -Step 'Shielding recovery' -Reason $_.Exception.Message } }
     finally { $ErrorActionPreference = $optionalErrorPreference }
 
-    # Run only a filename from the independently staged CustomScripts directory.
-    $PathToExtraFolderInsideVM = 'C:\PAWFiles\CustomScripts'
-    $optionalErrorPreference = $ErrorActionPreference
-    try {
-        $ErrorActionPreference = 'Stop'
-        if ($RunScript -eq 'NA') {
-            Write-PAWConsoleLog -Message "RunScript is NA, skipping extra script execution" -Type Warning
-        }
-        else {
-            if (-not $CustomScriptsStaged) { throw 'CustomScripts were not staged; RunScript skipped.' }
-            if ($RunScript -ne [IO.Path]::GetFileName($RunScript) -or
-                [IO.Path]::GetExtension($RunScript) -ne '.ps1' -or
-                $RunScript.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
-                throw 'RunScript must be a .ps1 filename in CustomScripts, without directory paths.'
-            }
-            $runScriptPathInsideVM = Invoke-PAWPSDirect -SessionContext $PSDirectContext -VMName $VMname -Credential $Cred -ArgumentList $PathToExtraFolderInsideVM, $RunScript -ScriptBlock {
-                param($CustomScriptsPath, $ScriptName)
-                $candidate = Join-Path $CustomScriptsPath $ScriptName
-                if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-                    return $candidate
-                }
-            } | Select-Object -Last 1
-            $runScriptExists = -not [string]::IsNullOrWhiteSpace([string]$runScriptPathInsideVM)
-            if (-not $runScriptExists) {
-                $runScriptPathInsideVM = Join-Path $PathToExtraFolderInsideVM $RunScript
-            }
-
-            if (-not $runScriptExists) {
-                throw "RunScript was not found: $runScriptPathInsideVM"
-            }
-            else {
-                Write-PAWConsoleLog -Message "RunScript {0} exists, running it" -Type Info -Value $runScriptPathInsideVM
-                $runScriptResult = Invoke-PAWPSDirect -VMName $VMname -Credential $Cred -ArgumentList $runScriptPathInsideVM -ScriptBlock {
-                    param($ScriptPath)
-                    $savedPreference = $ErrorActionPreference
-                    $savedLocation = Get-Location
-                    try {
-                        Set-Location -LiteralPath (Split-Path -Parent $ScriptPath) -ErrorAction Stop
-                        $ErrorActionPreference = 'Continue'
-                        $output = @(& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $ScriptPath 2>&1)
-                        $exitCode = $LASTEXITCODE
-                    }
-                    finally {
-                        Set-Location -LiteralPath $savedLocation.Path -ErrorAction Stop
-                        $ErrorActionPreference = $savedPreference
-                    }
-                    [pscustomobject]@{
-                        ExitCode = $exitCode
-                        HadErrors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }).Count -gt 0
-                        Output = (($output | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine)
-                    }
-                } | Select-Object -Last 1
-                if ($null -eq $runScriptResult -or $runScriptResult.PSObject.Properties.Match('ExitCode').Count -eq 0) {
-                    throw 'RunScript did not return a verifiable exit code.'
-                }
-                $runScriptExitCode = $runScriptResult.ExitCode
-                if ($runScriptResult.Output) {
-                    Write-PAWLog -Message "RunScript output:`n$($runScriptResult.Output)" -LogPath $LogPath
-                }
-                if ($runScriptExitCode -eq 0 -and -not $runScriptResult.HadErrors) {
-                    Write-PAWLog -Message "RunScript $runScriptPathInsideVM completed with exit code 0" -LogPath $LogPath -OutputMode Console -ConsoleType Info -Value $RunScript -ConsoleMessage "RunScript {0} executed successfully"
-                }
-                else {
-                    throw "RunScript '$runScriptPathInsideVM' failed/reported errors (exit code $runScriptExitCode). $($runScriptResult.Output)"
-                }
-            }
-        }
-    }
-    catch { Write-PAWOptionalFailure -Step 'RunScript' -Reason $_.Exception.Message }
-    finally { $ErrorActionPreference = $optionalErrorPreference }
     #region PAWAppInstall
-    # Run PAWAppInstall inside the VM after all security configuration.
+    # Run PAWAppInstall inside the VM before RunScript and baseline application.
     # Host initiates one application at a time and each install runs fully in the guest.
     $optionalErrorPreference = $ErrorActionPreference
     try {
@@ -1888,6 +1823,77 @@ try {
     finally { $ErrorActionPreference = $optionalErrorPreference }
 
     #endregion PAWAppInstall
+
+    # Run only a filename from the independently staged CustomScripts directory.
+    $PathToExtraFolderInsideVM = 'C:\PAWFiles\CustomScripts'
+    $optionalErrorPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Stop'
+        if ($RunScript -eq 'NA') {
+            Write-PAWConsoleLog -Message "RunScript is NA, skipping extra script execution" -Type Warning
+        }
+        else {
+            if (-not $CustomScriptsStaged) { throw 'CustomScripts were not staged; RunScript skipped.' }
+            if ($RunScript -ne [IO.Path]::GetFileName($RunScript) -or
+                [IO.Path]::GetExtension($RunScript) -ne '.ps1' -or
+                $RunScript.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
+                throw 'RunScript must be a .ps1 filename in CustomScripts, without directory paths.'
+            }
+            $runScriptPathInsideVM = Invoke-PAWPSDirect -SessionContext $PSDirectContext -VMName $VMname -Credential $Cred -ArgumentList $PathToExtraFolderInsideVM, $RunScript -ScriptBlock {
+                param($CustomScriptsPath, $ScriptName)
+                $candidate = Join-Path $CustomScriptsPath $ScriptName
+                if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                    return $candidate
+                }
+            } | Select-Object -Last 1
+            $runScriptExists = -not [string]::IsNullOrWhiteSpace([string]$runScriptPathInsideVM)
+            if (-not $runScriptExists) {
+                $runScriptPathInsideVM = Join-Path $PathToExtraFolderInsideVM $RunScript
+            }
+
+            if (-not $runScriptExists) {
+                throw "RunScript was not found: $runScriptPathInsideVM"
+            }
+            else {
+                Write-PAWConsoleLog -Message "RunScript {0} exists, running it" -Type Info -Value $runScriptPathInsideVM
+                $runScriptResult = Invoke-PAWPSDirect -VMName $VMname -Credential $Cred -ArgumentList $runScriptPathInsideVM -ScriptBlock {
+                    param($ScriptPath)
+                    $savedPreference = $ErrorActionPreference
+                    $savedLocation = Get-Location
+                    try {
+                        Set-Location -LiteralPath (Split-Path -Parent $ScriptPath) -ErrorAction Stop
+                        $ErrorActionPreference = 'Continue'
+                        $output = @(& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $ScriptPath 2>&1)
+                        $exitCode = $LASTEXITCODE
+                    }
+                    finally {
+                        Set-Location -LiteralPath $savedLocation.Path -ErrorAction Stop
+                        $ErrorActionPreference = $savedPreference
+                    }
+                    [pscustomobject]@{
+                        ExitCode = $exitCode
+                        HadErrors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }).Count -gt 0
+                        Output = (($output | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine)
+                    }
+                } | Select-Object -Last 1
+                if ($null -eq $runScriptResult -or $runScriptResult.PSObject.Properties.Match('ExitCode').Count -eq 0) {
+                    throw 'RunScript did not return a verifiable exit code.'
+                }
+                $runScriptExitCode = $runScriptResult.ExitCode
+                if ($runScriptResult.Output) {
+                    Write-PAWLog -Message "RunScript output:`n$($runScriptResult.Output)" -LogPath $LogPath
+                }
+                if ($runScriptExitCode -eq 0 -and -not $runScriptResult.HadErrors) {
+                    Write-PAWLog -Message "RunScript $runScriptPathInsideVM completed with exit code 0" -LogPath $LogPath -OutputMode Console -ConsoleType Info -Value $RunScript -ConsoleMessage "RunScript {0} executed successfully"
+                }
+                else {
+                    throw "RunScript '$runScriptPathInsideVM' failed/reported errors (exit code $runScriptExitCode). $($runScriptResult.Output)"
+                }
+            }
+        }
+    }
+    catch { Write-PAWOptionalFailure -Step 'RunScript' -Reason $_.Exception.Message }
+    finally { $ErrorActionPreference = $optionalErrorPreference }
 
     $optionalErrorPreference = $ErrorActionPreference
     try {

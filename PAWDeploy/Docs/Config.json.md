@@ -66,14 +66,13 @@ The active `Config.json` contains `Solution` metadata and a top-level `Settings`
     "Configuration": {
       "InstallFolder": "C:\\PAWDeploy",
       "VHDFolder": "C:\\PAWDeploy\\VHDFolder",
-      "SecurityBaseLineFolder": "C:\\PAWDeploy\\Resources\\SecurityBaselines",
       "LogFilesFolder": "%TEMP%\\PAWDeploy"
     }
   }
 }
 ```
 
-`Solution.Name`/`Solution.Version` and `Settings.SolutionVersion` are package/version metadata. `Settings.HyperV` values provide VM defaults and template values take precedence where supported. Relative folder settings are resolved against the folder containing `Config.json`. Templates always use that same folder; obsolete `TemplateFolder`/`TemplatesFolder` settings are ignored and removed by installation or editor saves. Logs always use the current user's LocalAppData folder.
+`Solution.Name`/`Solution.Version` and `Settings.SolutionVersion` are package/version metadata. `Settings.HyperV` values provide VM defaults and template values take precedence where supported. Relative folder settings are resolved against the folder containing `Config.json`. Templates always use that same folder; obsolete template-folder and security-baseline-root settings are ignored and removed by installation or editor saves. Security baselines use `Resources\SecurityBaselines` under the installation root. Logs always use the current user's LocalAppData folder.
 
 ## Section 1 - CustomerData
 
@@ -139,7 +138,6 @@ This section defines the root folders used by PAWDeploy.
 "Configuration": {
   "InstallFolder": "C:\\PAWDeploy",
   "VHDFolder": "C:\\PAWDeploy\\VHDFolder",
-  "SecurityBaseLineFolder": "C:\\PAWDeploy\\Resources\\SecurityBaselines",
   "LogFilesFolder": "%TEMP%\\PAWDeploy"
 }
 ```
@@ -148,7 +146,6 @@ This section defines the root folders used by PAWDeploy.
 |---|---|---|
 | `InstallFolder` | Root folder where PAWDeploy is installed. | `C:\PAWDeploy` |
 | `VHDFolder` | Root folder containing VHD/VHDX source files. | `C:\PAWDeploy\VHDFolder` |
-| `SecurityBaseLineFolder` | Root folder containing security baseline folders. | `C:\PAWDeploy\Resources\SecurityBaselines` |
 | `LogFilesFolder` | Fixed folder for script logs. Existing custom values are ignored by the logging helpers. | `%TEMP%\PAWDeploy` |
 
 ---
@@ -209,7 +206,7 @@ A representative template uses fields such as:
 | `VHDFile` | Source VHDX. A filename resolves under `Settings.Configuration.VHDFolder`; rooted paths are used as given, and relative paths containing a folder resolve from the Config.json folder. |
 | `RunScript` | Post-deployment script value; command-line `-RunScript` can override it and `-SkipRunScript` skips it. |
 | `ExtraFolder` | Optional UI template value passed as `-ExtraFolder`; when omitted, no additional folder is copied. |
-| `SecurityBaselineLocation` | Baseline folder/path. Relative values resolve under `SecurityBaseLineFolder`; a non-empty value enables baseline staging unless `-SkipSecurityBaseLine` is set. `ApplySecurityBaseline` must also be `True` to apply the files in the guest. |
+| `SecurityBaselineLocation` | Baseline folder/path. Relative values resolve under `Resources\SecurityBaselines`; a non-empty value enables baseline staging unless `-SkipSecurityBaseLine` is set. `ApplySecurityBaseline` must also be `True` to apply the files in the guest. |
 | `TimeZoneName`, `InputLocale`, `SystemLocale`, `UILanguage`, `UserLocale` | Windows locale and regional settings. |
 | `DomainOrWorkGroup`, `DNSDomain`, `MachineObjectOU` | Domain/workgroup mode and domain join settings. |
 | `NamePrefix`, `NameSuffix` | Inputs for generated VM names. |
@@ -239,7 +236,7 @@ A representative template uses fields such as:
 | No templates found | Config contains no valid template JSON files | Add template files beside `Config.json`; configuration itself is not a template. |
 | No templates are shown in the GUI | Folder is empty, JSON is invalid, or every template has `Active = false` | Add a valid JSON template or enable one by setting `Active` to `true` (or omit `Active`). |
 | VHD file not found | `VHDFolder` or template `VHDFile` does not resolve to a file | Check the configured folder and the template's filename/path. |
-| Security baseline is not applied | `SecurityBaseLineFolder` or `SecurityBaselineLocation` is incorrect, or baseline is skipped | Check both paths and ensure `-SkipSecurityBaseLine` is not supplied. |
+| Security baseline is not applied | `SecurityBaselineLocation` is incorrect, or baseline is skipped | Check the selected path under `Resources\SecurityBaselines` and ensure `-SkipSecurityBaseLine` is not supplied. |
 | The editor cannot save | Invalid JSON or duplicate/invalid template data | Correct the JSON and resolve duplicate template names in the editor. |
 
 ## Related Documents

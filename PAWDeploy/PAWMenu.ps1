@@ -6,8 +6,9 @@
     PAWMenuCommunity.ps1 is the Community Edition variant of the PAWDeploy launcher.
     The build copies it into the Community package as PAWMenu.ps1.
 
-    The form provides New PAW, Configuration, Templates, Applications/Bundles
-    and an elevated PowerShell Prompt, with Logs, Help and Close.
+    The menu hosts Deploy, Configuration, Templates, Applications/Bundles,
+    ASR, WIM conversion, VM removal, Logs and Help as pages. The resource
+    import menu is exclusive to Enterprise.
 
     Community users can edit settings, templates and applications in the UI or
     with Invoke-PAWConfigurationSettings.ps1, Invoke-PAWTemplateSettings.ps1 and
@@ -19,7 +20,7 @@
     Opens the Community Edition menu (the installed file name of this script).
 
 .NOTES
-    Version : 2.0.0.17
+    Version : 2.0.0.20
     Author  : The Fantastic PAWDeploy Team
     Purpose : GUI launcher for the Community Edition tools.
 #>
@@ -96,6 +97,10 @@ $PAW.ForeColor = $Palette.AccentText
 $PAW.FlatStyle = "Flat"
 $PAW.FlatAppearance.BorderSize = 0;
 
+$Remove = New-PAWUiButton -Text 'Remove PAW' -X 50 -Y 460 -Width 200 -Height 40 -Accent
+$Wim = New-PAWUiButton -Text 'Convert WIM 2 VHDX' -X 50 -Y 340 -Width 200 -Height 40 -Accent
+$ASREditor = New-PAWUiButton -Text 'Edit ASR Rules' -X 1078 -Y 520 -Width 200 -Height 40 -Accent
+
 $Config = New-Object system.Windows.Forms.Button
 $Config.text = "Configuration"
 $Config.width = 200
@@ -119,7 +124,6 @@ $Help.BackColor = $Palette.Panel
 $Help.ForeColor = $Palette.Text
 $Help.FlatStyle = 'Flat'
 $Help.FlatAppearance.BorderSize = 0
-$Help.Add_Click({ Open-PAWGUI -ScriptName 'PAWHelpUI' })
 $PowerShellPrompt = New-Object System.Windows.Forms.Button
 $PowerShellPrompt.Text = 'PowerShell Prompt'
 $PowerShellPrompt.Size = New-Object System.Drawing.Size(200, 40)
@@ -140,13 +144,10 @@ $PowerShellPrompt.Add_Click({
     }
 })
 $TemplateEditor = New-PAWUiButton -Text 'Templates' -X 50 -Y 280 -Width 200 -Height 40 -Accent
-$TemplateEditor.Add_Click({ Open-PAWGUI -ScriptName 'PAWTemplateEditorUI' })
 $ApplicationManager = New-PAWUiButton -Text 'Applications/Bundles' -X 50 -Y 340 -Width 200 -Height 40 -Accent
-$ApplicationManager.Add_Click({ Open-PAWGUI -ScriptName 'PAWApplicationManagerUI' })
 $LogViewer = New-PAWUiButton -Text 'Logs' -X 1018 -Y 665 -Width 90 -Height 30
-$LogViewer.Add_Click({ Open-PAWGUI -ScriptName 'PAWLogsUI' })
 $LaunchStatusLabel = New-Object System.Windows.Forms.Label
-$Form.controls.AddRange(@($Config, $TemplateEditor, $PAW, $ApplicationManager, $LogViewer, $PowerShellPrompt, $Close, $Help))
+$Form.controls.AddRange(@($Config, $TemplateEditor, $PAW, $ApplicationManager, $Remove, $Wim, $ASREditor, $LogViewer, $PowerShellPrompt, $Close, $Help))
 Add-PAWUiRibbon -Form $Form -ScriptPath $PSCommandPath -Menu -Edition $script:PAWEdition -StatusLabel $LaunchStatusLabel
 
 #region gui events {
@@ -159,16 +160,6 @@ $Close.Add_Click({ Close-PAWUI })
 #endregion events }
 
 #endregion GUI }
-$PAW.Add_Click({
-        Open-PAWGUI -ScriptName 'PAWDeployUI'
-    })
-$config.Add_Click({
-        Open-PAWGUI -ScriptName 'PAWConfigEditorUI'
-    })
-Function Open-PAWGUI ($ScriptName) {
-    Start-PAWUiTool -Form $Form -StatusLabel $LaunchStatusLabel -RootFolder $PSScriptRoot -ScriptName $ScriptName -LogPath $script:LogPath
-}
-
 Function Close-PAWUI {
     $Form.Close()
 }
@@ -177,6 +168,74 @@ $Form.Add_FormClosing({
     })
 
 $Form.Text = $script:PAWToolTitle
+$applicationRoot = $PSScriptRoot
+$deployPage = {
+    param($page)
+    $page.Tag = New-Module -ScriptBlock {
+        param($path, $hostPage)
+        $null = . $path -HostPanel $hostPage
+    } -ArgumentList (Join-Path $applicationRoot 'Tools\PAWDeployUI.ps1'), $page
+}.GetNewClosure()
+$applicationPage = {
+    param($page)
+    Show-PAWApplicationManager -CommandPath (Join-Path $applicationRoot 'Tools\Invoke-PAWApplicationManager.ps1') `
+        -ConfigPath (Join-Path $applicationRoot 'Config\Config.json') -HostPanel $page
+}.GetNewClosure()
+$asrPage = {
+    param($page)
+    & (Join-Path $applicationRoot 'Tools\PAWASREditorUI.ps1') -HostPanel $page
+}.GetNewClosure()
+$logsPage = {
+    param($page)
+    & (Join-Path $applicationRoot 'Tools\PAWLogsUI.ps1') -HostPanel $page
+}.GetNewClosure()
+$editorPath = Join-Path $PSScriptRoot 'Tools\PAWConfigEditorUI.ps1'
+$templatePage = {
+    param($page)
+    $page.Tag = New-Module -ScriptBlock {
+        param($path, $hostPage)
+        $null = . $path -HostPanel $hostPage -EditorMode Templates
+    } -ArgumentList $editorPath, $page
+}.GetNewClosure()
+$configurationPage = {
+    param($page)
+    $page.Tag = New-Module -ScriptBlock {
+        param($path, $hostPage)
+        $null = . $path -HostPanel $hostPage -EditorMode Configuration
+    } -ArgumentList $editorPath, $page
+}.GetNewClosure()
+$helpPage = {
+    param($page)
+    $page.Tag = New-Module -ScriptBlock {
+        param($path, $hostPage)
+        $null = . $path -HostPanel $hostPage
+    } -ArgumentList (Join-Path $applicationRoot 'Tools\PAWHelpUI.ps1'), $page
+}.GetNewClosure()
+$wimPage = {
+    param($page)
+    $page.Tag = New-Module -ScriptBlock {
+        param($path, $hostPage)
+        $null = . $path -HostPanel $hostPage
+    } -ArgumentList (Join-Path $applicationRoot 'Tools\PAWWIM2VHDUI.ps1'), $page
+}.GetNewClosure()
+$removePage = {
+    param($page)
+    $page.Tag = New-Module -ScriptBlock {
+        param($path, $hostPage)
+        $null = . $path -HostPanel $hostPage
+    } -ArgumentList (Join-Path $applicationRoot 'Tools\PAWRemoveVMUI.ps1'), $page
+}.GetNewClosure()
+Add-PAWOceanHome -Form $Form -DeployAction $PAW -TemplatesAction $TemplateEditor -ApplicationsAction $ApplicationManager `
+    -ConfigurationActions @($Config, $ASREditor) -ToolActions @($Wim, $Remove, $PowerShellPrompt) `
+    -PageFactories @{ Deploy = $deployPage; Applications = $applicationPage; Templates = $templatePage } `
+    -ActionPages @{
+        ASREditor = @{ Button = $ASREditor; Category = 'Configuration'; Factory = $asrPage }
+        ConfigEditor = @{ Button = $Config; Category = 'Configuration'; Factory = $configurationPage }
+        Logs = @{ Button = $LogViewer; Category = 'Footer'; Factory = $logsPage }
+        Help = @{ Button = $Help; Category = 'Footer'; Factory = $helpPage }
+        WIMConverter = @{ Button = $Wim; Category = 'Tools'; Factory = $wimPage }
+        RemoveVM = @{ Button = $Remove; Category = 'Tools'; Factory = $removePage }
+    }
 try { [void]$Form.ShowDialog() }
 finally {
     $Form.Icon.Dispose()

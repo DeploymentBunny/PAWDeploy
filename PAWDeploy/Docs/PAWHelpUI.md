@@ -11,8 +11,8 @@ connection is required.
 Startup, opened guides and reading errors are logged to
 `%TEMP%\PAWDeploy\PAWHelpUI.log`.
 
-The reader uses the same fixed 1344 x 756 window size as the other tools. Menu
-launches hide the PowerShell host and place the reader directly over the menu.
+Both editions open the reader as a page in the menu; a standalone reader uses
+a fixed 1344 x 756 window.
 The title is `PAWDeploy Toolkit - <version> - PAWHelpUI.ps1 - <script folder>`.
 The title bar uses the same toolkit icon as the menu and other graphical tools.
 

@@ -4,18 +4,19 @@
 files are managed separately in [PAWTemplateEditorUI.md](PAWTemplateEditorUI.md).
 
 The editor allows you to update organization information, Hyper-V VM storage,
-the installation and VHD folders, the security baseline folder, and the UI
+the installation and VHD folders and the UI
 theme. Configuration changes are saved only to Config.json. The legacy
 `Settings.HyperV.VMLocation` property is removed in favour of `VMFolder`.
+Security baselines use the fixed `Resources\SecurityBaselines` folder.
 
 The editor provides small, underlined **Browse** links immediately to the left
-of the VM, VHD and security-baseline folder fields. Select **Dark** or **Light**
-under **UI Theme**, then click **Save**. Changing
-the theme affects newly opened toolkit windows; restart the current application
-for it to use the new theme.
+of the VM and VHD folder fields. Choose **Ocean**, **Incident**, **Calm** or
+**Matrix** under UI Theme.
+Changes affect newly opened toolkit windows; restart the current application to
+apply them.
 
-The main window is 1344 x 756 pixels and opens at the menu's position when
-launched from the menu without showing a PowerShell console.
+In both editions, Configuration opens as a page in the menu. Direct launches
+use a separate 1344 x 756-pixel window.
 
 Run from the PAWDeploy installation root:
 

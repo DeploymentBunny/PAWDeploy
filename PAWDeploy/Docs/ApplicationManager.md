@@ -653,7 +653,8 @@ existing IDs requires `-Replace`. Writes are atomic per file, with rollback if
 a multi-file import fails. Payload paths, duplicate names, base64 and hashes are
 validated before writing. Payload directory replacement removes stale files;
 rollback restores the old directory if a later definition write fails.
-Reparse points and paths escaping the package are rejected. App deletion also
+Reparse points other than Windows Data Deduplication files and paths escaping
+the package are rejected. App deletion also
 removes the application from every bundle, preserving remaining member order.
 Bundles remain valid when empty, and their template assignments are unchanged.
 If a bundle update or catalog deletion fails, bundle changes are rolled back and

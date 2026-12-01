@@ -16,7 +16,7 @@
 .NOTES
     Created: 2026-11-06
     Updated: 2026-11-11
-    Version: 2.0.0.6
+    Version: 2.0.0.7
 
     Author - Mikael Nystrom
     Twitter: @mikael_nystrom
@@ -35,7 +35,7 @@
 #>
 
 [CmdletBinding()]
-param([string]$Document = 'PAWMenu.md', [int]$WindowX, [int]$WindowY)
+param([string]$Document = 'PAWMenu.md', [int]$WindowX, [int]$WindowY, [object]$HostPanel)
 
 # Edition branding (logo); Build rewrites this value for the Community package.
 $script:PAWEdition = 'Community'
@@ -165,24 +165,37 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-$form = [System.Windows.Forms.Form]::new()
+if ($PSBoundParameters.ContainsKey('HostPanel') -and $HostPanel -isnot [System.Windows.Forms.Panel]) {
+    throw 'HostPanel must be a Windows Forms panel.'
+}
 $root = Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $root 'Functions\PAWUtility\PAWUtility.psd1') -ErrorAction Stop
 $script:LogPath = Join-Path (Resolve-PAWLogFolder) 'PAWHelpUI.log'
 Write-PAWLog -Message 'PAW Help starting.' -LogPath $script:LogPath
-$script:PAWToolTitle = Set-PAWScriptTitle -ScriptPath $PSCommandPath
-$form.Text = $script:PAWToolTitle
-$form.StartPosition = 'CenterScreen'
-$form.Size = New-Object System.Drawing.Size(1344, 756)
-$form.MinimumSize = New-Object System.Drawing.Size(1344, 756)
-$form.MaximumSize = New-Object System.Drawing.Size(1344, 756)
-$form.MaximizeBox = $false
+if ($HostPanel) {
+    $form = $HostPanel.FindForm()
+    if ($null -eq $form) { throw 'The help viewer host must belong to a form.' }
+    $container = $HostPanel
+}
+else {
+    $form = [System.Windows.Forms.Form]::new()
+    $script:PAWToolTitle = Set-PAWScriptTitle -ScriptPath $PSCommandPath
+    $form.Text = $script:PAWToolTitle
+    $form.StartPosition = 'CenterScreen'
+    $form.Size = New-Object System.Drawing.Size(1344, 756)
+    $form.MinimumSize = New-Object System.Drawing.Size(1344, 756)
+    $form.MaximumSize = New-Object System.Drawing.Size(1344, 756)
+    $form.MaximizeBox = $false
+    $container = $form
+}
 $PawUiUtilityManifest = Join-Path $root 'Functions\PAWUIUtility\PAWUIUtility.psd1'
-Import-Module $PawUiUtilityManifest -Force -ErrorAction Stop
+Import-Module $PawUiUtilityManifest -Force:($null -eq $HostPanel) -ErrorAction Stop
 $palette = Get-PAWUiPalette
-$form.BackColor = $palette.Background
-$windowIcon = Get-PAWWindowIcon
-$form.Icon = $windowIcon
+$container.BackColor = $palette.Background
+if (-not $HostPanel) {
+    $windowIcon = Get-PAWWindowIcon
+    $form.Icon = $windowIcon
+}
 $close = New-Object System.Windows.Forms.Button
 $close.Text = 'Close'
 $close.Add_Click({ $form.Close() })
@@ -211,7 +224,7 @@ $pathLabel.AutoEllipsis = $true
 $split.Panel1.Controls.Add($list)
 $split.Panel2.Controls.Add($text)
 $split.Panel2.Controls.Add($pathLabel)
-$form.Controls.Add($split)
+$container.Controls.Add($split)
 $list.Add_SelectedIndexChanged({
     if ($null -eq $list.SelectedItem) { return }
     try {
@@ -228,15 +241,25 @@ $list.Add_SelectedIndexChanged({
         [void][System.Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, 'Help error', 'OK', 'Error')
     }
 })
-Add-PAWUiRibbon -Form $form -ScriptPath $PSCommandPath -CloseButton $close -HelpAction {
-    for ($index = 0; $index -lt $list.Items.Count; $index++) {
-        if ($list.Items[$index].Name -eq 'PAWHelpUI.md') { $list.SelectedIndex = $index; break }
+if ($HostPanel) {
+    $close.Dispose()
+    Set-PAWUiTheme -Control $container
+}
+else {
+    Add-PAWUiRibbon -Form $form -ScriptPath $PSCommandPath -CloseButton $close -HelpAction {
+        for ($index = 0; $index -lt $list.Items.Count; $index++) {
+            if ($list.Items[$index].Name -eq 'PAWHelpUI.md') { $list.SelectedIndex = $index; break }
+        }
     }
 }
 for ($i = 0; $i -lt $list.Items.Count; $i++) {
     if ($list.Items[$i].FullName -eq $initialPath) { $list.SelectedIndex = $i; break }
 }
 $split.BringToFront()
+if ($HostPanel) {
+    $container.Add_Disposed({ $font.Dispose() }.GetNewClosure())
+    return
+}
 if ($PSBoundParameters.ContainsKey('WindowX') -and $PSBoundParameters.ContainsKey('WindowY')) {
     $form.StartPosition = 'Manual'
     $form.Location = New-Object System.Drawing.Point($WindowX, $WindowY)

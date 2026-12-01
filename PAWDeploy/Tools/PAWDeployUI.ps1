@@ -24,8 +24,9 @@
     in a new classic PowerShell console, aligned with the lower half of the form:
     same width and screen, half the height, with the bottom edges aligned.
     New-PAWVM.ps1 writes structured deployment entries to
-    %TEMP%\PAWDeploy\New-PAWVM.log. The form closes
-    after the build is started. Copy CMD copies the equivalent New-PAWVM.ps1 command line
+    %TEMP%\PAWDeploy\New-PAWVM.log. The standalone form closes after the build
+    starts; the Enterprise page returns to Home and keeps the menu open.
+    Copy CMD copies the equivalent New-PAWVM.ps1 command line
     to the clipboard instead. Both actions use the same quoted command, including
     Show Verbose and all selected Skip overrides. Copied commands remain usable
     after closing the form; passwords are not put in clipboard or command history.
@@ -55,7 +56,8 @@
         - Use DHCP toggle (defaults on)
         - Static IP fields (IP address, subnet, DNS, gateway; visible when DHCP is off)
 
-    Menu launches use a hidden PowerShell host and place the form over the menu.
+    The Enterprise menu hosts the deployment controls in its Deploy page.
+    The deployment console remains a separate PowerShell window.
 
     This script is the graphical equivalent of New-PAWVM.ps1 and is typically launched
     via the PAW Deploy UI shortcut (or PAW Menu) that Install-PAWDeploy.ps1 creates in the
@@ -71,7 +73,7 @@
     $PAWDebug = $true enables them unless the switch is explicitly set to false.
 
 .NOTES
-    Version : 2.0.0.38
+    Version : 2.0.0.43
     Author  : The Fantastic PAWDeploy Team
     Requires: PowerShell 5.1+, Hyper-V module, local Administrator privileges.
     Files   : New-PAWVM.ps1, Config and Functions must be in the parent installation folder.
@@ -84,10 +86,15 @@
 param(
     [int]$WindowX,
     [int]$WindowY,
-    [switch]$PAWDebug = (Get-Variable -Name PAWDebug -ValueOnly -ErrorAction SilentlyContinue)
+    [switch]$PAWDebug = (Get-Variable -Name PAWDebug -ValueOnly -ErrorAction SilentlyContinue),
+    [object]$HostPanel
 )
 
 $startupClock = if ($PAWDebug) { [Diagnostics.Stopwatch]::StartNew() } else { $null }
+Add-Type -AssemblyName System.Windows.Forms
+if ($PSBoundParameters.ContainsKey('HostPanel') -and $HostPanel -isnot [System.Windows.Forms.Panel]) {
+    throw 'HostPanel must be a Windows Forms panel.'
+}
 
 # Edition branding (logo); Build rewrites this value for the Community package.
 $script:PAWEdition = 'Community'
@@ -98,21 +105,22 @@ $PawUtilityManifest = Join-Path $RootFolder 'Functions\PAWUtility\PAWUtility.psd
 if (-not (Test-Path -LiteralPath $PawUtilityManifest -PathType Leaf)) {
     throw "Required module not found: $PawUtilityManifest"
 }
-Import-Module -Name $PawUtilityManifest -Force -ErrorAction Stop
+Import-Module -Name $PawUtilityManifest -Force:($null -eq $HostPanel) -ErrorAction Stop
 if (-not (Test-PAWIsElevated)) {
-    Add-Type -AssemblyName System.Windows.Forms
-    [void][System.Windows.Forms.MessageBox]::Show(
-        'Run this tool from an elevated PowerShell session as a local administrator.',
-        'New PAW', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error)
+    if (-not $HostPanel) {
+        [void][System.Windows.Forms.MessageBox]::Show(
+            'Run this tool from an elevated PowerShell session as a local administrator.',
+            'New PAW', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error)
+    }
     throw 'PAWDeployUI.ps1 requires an elevated local administrator.'
 }
-$script:PAWToolTitle = Set-PAWScriptTitle -ScriptPath $PSCommandPath
+$script:PAWToolTitle = if ($HostPanel) { '' } else { Set-PAWScriptTitle -ScriptPath $PSCommandPath }
 
 $PawUiUtilityManifest = Join-Path $RootFolder 'Functions\PAWUIUtility\PAWUIUtility.psd1'
 if (-not (Test-Path -LiteralPath $PawUiUtilityManifest -PathType Leaf)) {
     throw "Required module not found: $PawUiUtilityManifest"
 }
-Import-Module -Name $PawUiUtilityManifest -Force -ErrorAction Stop
+Import-Module -Name $PawUiUtilityManifest -Force:($null -eq $HostPanel) -ErrorAction Stop
 $Script:SettingsDirectory = Join-Path $env:TEMP 'PAWDeploySettings'
 $Script:SettingsFile = Join-Path $Script:SettingsDirectory 'PAWDeployUI.settings'
 $Script:ToolName = "PAWDeployUI"
@@ -132,29 +140,24 @@ if (-not (Test-Path -LiteralPath $TemplateFolder -PathType Container)) {
     throw "Template folder not found: $TemplateFolder"
 }
 
-$Templates = @()
-foreach ($TemplateFile in (Get-ChildItem -LiteralPath $TemplateFolder -Filter '*.json' -File | Where-Object Name -ne 'Config.json' | Sort-Object Name)) {
-    $TemplateObject = Get-Content -LiteralPath $TemplateFile.FullName -Raw | ConvertFrom-Json
-    if ([string]::IsNullOrWhiteSpace([string]$TemplateObject.Name)) {
-        $TemplateObject | Add-Member -NotePropertyName Name -NotePropertyValue $TemplateFile.BaseName -Force
+function Get-PAWDeployActiveTemplates {
+    $templates = @(
+        foreach ($templateFile in (Get-ChildItem -LiteralPath $TemplateFolder -Filter '*.json' -File -ErrorAction Stop | Where-Object Name -ne 'Config.json' | Sort-Object Name)) {
+            $templateObject = Get-Content -LiteralPath $templateFile.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ([string]::IsNullOrWhiteSpace([string]$templateObject.Name)) {
+                $templateObject | Add-Member -NotePropertyName Name -NotePropertyValue $templateFile.BaseName -Force
+            }
+            $templateObject
+        }
+    )
+    $templates | Where-Object {
+        if ($null -eq $_.Active) { $true }
+        elseif ($_.Active -is [bool]) { $_.Active }
+        else { [string]$_.Active -eq 'True' }
     }
-    $Templates += $TemplateObject
 }
 
-$Templates = @(
-    $Templates | Where-Object {
-        if ($null -eq $_.Active) {
-            $true
-        }
-        elseif ($_.Active -is [bool]) {
-            $_.Active
-        }
-        else {
-            [string]$_.Active -eq 'True'
-        }
-    }
-)
-
+$Templates = @(Get-PAWDeployActiveTemplates)
 $script:TemplateData = $null
 $TemplatesSelection = @($Templates | ForEach-Object { $_.Name })
 
@@ -174,18 +177,24 @@ $Palette = Get-PAWUiPalette
 
 #region begin GUI{
 
-$Form = New-Object system.Windows.Forms.Form
-$Form.Size = New-Object System.Drawing.Size(1344, 756)
-$Form.MinimumSize = New-Object System.Drawing.Size(1344, 756)
-$Form.MaximumSize = New-Object System.Drawing.Size(1344, 756)
-$Form.MaximizeBox = $false
-$Form.StartPosition = 'CenterScreen'
-$Form.text = $Script:ToolTitle
-$Form.TopMost = $false
-$form.BackColor = $Palette.Background
-
-# Set the Icon for the GUI
-$Form.Icon = Get-PAWWindowIcon
+if ($HostPanel) {
+    $Form = $HostPanel.FindForm()
+    if ($null -eq $Form) { throw 'The deployment host must belong to a form.' }
+    $container = $HostPanel
+}
+else {
+    $Form = New-Object system.Windows.Forms.Form
+    $Form.Size = New-Object System.Drawing.Size(1344, 756)
+    $Form.MinimumSize = New-Object System.Drawing.Size(1344, 756)
+    $Form.MaximumSize = New-Object System.Drawing.Size(1344, 756)
+    $Form.MaximizeBox = $false
+    $Form.StartPosition = 'CenterScreen'
+    $Form.text = $Script:ToolTitle
+    $Form.TopMost = $false
+    $form.BackColor = $Palette.Background
+    $Form.Icon = Get-PAWWindowIcon
+    $container = $Form
+}
 
 $InfoLogo = Get-PAWImage -Name InfoIcon
 
@@ -244,7 +253,7 @@ $TemplateStatusLabel.Text = 'No active templates. Create or activate a template 
 $TemplateStatusLabel.Location = New-Object System.Drawing.Point(20, 86)
 $TemplateStatusLabel.Size = New-Object System.Drawing.Size(1250, 40)
 $TemplateStatusLabel.Font = $Font1
-$TemplateStatusLabel.ForeColor = $Palette.Accent
+$TemplateStatusLabel.ForeColor = $Palette.AccentForeground
 $TemplateStatusLabel.Visible = $false
 
 $ApplicationBundleLabel = New-Object System.Windows.Forms.Label
@@ -264,7 +273,7 @@ foreach ($bundle in @(& $ApplicationManagerCommand -Action ListBundles)) {
     $null = $ApplicationBundleSelect.Items.Add($bundle)
 }
 $ApplicationBundleSelect.SelectedIndex = 0
-$Form.Controls.AddRange(@($ApplicationBundleLabel, $ApplicationBundleSelect))
+$container.Controls.AddRange(@($ApplicationBundleLabel, $ApplicationBundleSelect))
 
 $VMLabel = New-Object system.Windows.Forms.Label
 $VMLabel.text = "Virtual Machine"
@@ -307,10 +316,10 @@ $VMSwitchSelect.Enabled = $false
 $VMSwitchRefresh = New-Object System.Windows.Forms.LinkLabel
 $VMSwitchRefresh.Text = 'Refresh'
 $VMSwitchRefresh.AccessibleName = 'Refresh Hyper-V switches'
-$VMSwitchRefresh.Location = New-Object System.Drawing.Point(145, 253)
+$VMSwitchRefresh.Location = New-Object System.Drawing.Point(143, 253)
 $VMSwitchRefresh.AutoSize = $true
-$VMSwitchRefresh.LinkColor = $Palette.Accent
-$VMSwitchRefresh.ActiveLinkColor = $Palette.Accent
+$VMSwitchRefresh.LinkColor = $Palette.AccentForeground
+$VMSwitchRefresh.ActiveLinkColor = $Palette.AccentForeground
 $VMSwitchRefresh.Enabled = $false
 
 $VlanLabel = New-Object system.Windows.Forms.Label
@@ -381,10 +390,10 @@ $VHDXOverrideTextBox.Font = $FontData
 $VHDXOverrideBrowse = New-Object System.Windows.Forms.LinkLabel
 $VHDXOverrideBrowse.Text = 'Browse'
 $VHDXOverrideBrowse.AccessibleName = 'Browse for VHD(X) override'
-$VHDXOverrideBrowse.Location = New-Object System.Drawing.Point(145, 343)
+$VHDXOverrideBrowse.Location = New-Object System.Drawing.Point(143, 343)
 $VHDXOverrideBrowse.AutoSize = $true
-$VHDXOverrideBrowse.LinkColor = $Palette.Accent
-$VHDXOverrideBrowse.ActiveLinkColor = $Palette.Accent
+$VHDXOverrideBrowse.LinkColor = $Palette.AccentForeground
+$VHDXOverrideBrowse.ActiveLinkColor = $Palette.AccentForeground
 
 $DJoinLabel = New-Object system.Windows.Forms.Label
 $DJoinLabel.text = "Domain Credentials"
@@ -518,10 +527,10 @@ $ExtraFolderTextBox.Text = $null
 $ExtraFolderBrowse = New-Object System.Windows.Forms.LinkLabel
 $ExtraFolderBrowse.Text = 'Browse'
 $ExtraFolderBrowse.AccessibleName = 'Browse for Copy Folder'
-$ExtraFolderBrowse.Location = New-Object System.Drawing.Point(837, 283)
+$ExtraFolderBrowse.Location = New-Object System.Drawing.Point(835, 283)
 $ExtraFolderBrowse.AutoSize = $true
-$ExtraFolderBrowse.LinkColor = $Palette.Accent
-$ExtraFolderBrowse.ActiveLinkColor = $Palette.Accent
+$ExtraFolderBrowse.LinkColor = $Palette.AccentForeground
+$ExtraFolderBrowse.ActiveLinkColor = $Palette.AccentForeground
 
 
 $RunCommandLabel = New-Object system.Windows.Forms.Label
@@ -543,10 +552,10 @@ $RunCommandTextBox.Text = $null
 $RunScriptRefresh = New-Object System.Windows.Forms.LinkLabel
 $RunScriptRefresh.Text = 'Refresh'
 $RunScriptRefresh.AccessibleName = 'Refresh Run Script choices'
-$RunScriptRefresh.Location = New-Object System.Drawing.Point(837, 313)
+$RunScriptRefresh.Location = New-Object System.Drawing.Point(835, 313)
 $RunScriptRefresh.AutoSize = $true
-$RunScriptRefresh.LinkColor = $Palette.Accent
-$RunScriptRefresh.ActiveLinkColor = $Palette.Accent
+$RunScriptRefresh.LinkColor = $Palette.AccentForeground
+$RunScriptRefresh.ActiveLinkColor = $Palette.AccentForeground
 
 $WDACPolicyLabel = New-Object System.Windows.Forms.Label
 $WDACPolicyLabel.Text = 'WDAC Policy'
@@ -563,10 +572,10 @@ $WDACPolicySelect.Font = $FontData
 $WDACRefresh = New-Object System.Windows.Forms.LinkLabel
 $WDACRefresh.Text = 'Refresh'
 $WDACRefresh.AccessibleName = 'Refresh WDAC policies'
-$WDACRefresh.Location = New-Object System.Drawing.Point(837, 343)
+$WDACRefresh.Location = New-Object System.Drawing.Point(835, 343)
 $WDACRefresh.AutoSize = $true
-$WDACRefresh.LinkColor = $Palette.Accent
-$WDACRefresh.ActiveLinkColor = $Palette.Accent
+$WDACRefresh.LinkColor = $Palette.AccentForeground
+$WDACRefresh.ActiveLinkColor = $Palette.AccentForeground
 
 $SkipWDACCheckBox = New-Object System.Windows.Forms.CheckBox
 $SkipWDACCheckBox.Width = 25
@@ -695,7 +704,7 @@ $IPAddressTextBox.Text = 'DHCP'
 $IPAddressTextBox.Visible = $false
 
 $SubnetLabel = New-Object system.Windows.Forms.Label
-$SubnetLabel.text = "Subnet"
+$SubnetLabel.text = "Subnet Prefix (0-32)"
 $SubnetLabel.AutoSize = $true
 $SubnetLabel.width = 25
 $SubnetLabel.height = 10
@@ -771,17 +780,17 @@ $ValidationLabel1.text = "*"
 $ValidationLabel1.AutoSize = $true
 $ValidationLabel1.width = 8
 $ValidationLabel1.height = 10
-$ValidationLabel1.location = New-Object System.Drawing.Point(692, 656)
+$ValidationLabel1.location = New-Object System.Drawing.Point(20, 680)
 $ValidationLabel1.Font = $FontHeading2
 $ValidationLabel1.Visible = $false
-$ValidationLabel1.ForeColor = $Palette.Accent
+$ValidationLabel1.ForeColor = $Palette.AccentForeground
 
 $ValidationLabel2 = New-Object system.Windows.Forms.Label
 $ValidationLabel2.text = " Fix validation errors"
 $ValidationLabel2.AutoSize = $true
 $ValidationLabel2.width = 350
 $ValidationLabel2.height = 10
-$ValidationLabel2.location = New-Object System.Drawing.Point(712, 659)
+$ValidationLabel2.location = New-Object System.Drawing.Point(46, 683)
 $ValidationLabel2.Font = $Font1
 $Validationlabel2.Visible = $false
 
@@ -834,7 +843,7 @@ foreach ($item in $TemplatesSelection) {
 [void]$DiskModeSelect.Items.Add("Diff")
 [void]$DiskModeSelect.Items.Add("Copy")
 
-$Form.controls.AddRange(@(
+$container.controls.AddRange(@(
 
 
         $TemplateListbox,
@@ -921,7 +930,7 @@ $Form.controls.AddRange(@(
 )
 
 function Add-PAWDeploySections {
-    param([Parameter(Mandatory)][System.Windows.Forms.Form]$Form)
+    param([Parameter(Mandatory)][System.Windows.Forms.Control]$Form)
     foreach ($section in @(
         @{ Name = 'PAWVirtualMachineSection'; Left = 8; Width = 640 },
         @{ Name = 'PAWGuestOSSection'; Left = 680; Width = 640 }
@@ -945,14 +954,114 @@ function Add-PAWDeploySections {
     }
 }
 
-Add-PAWDeploySections -Form $Form
+Add-PAWDeploySections -Form $container
 
 #region gui events {
 $OkButton.Add_Click({ Invoke-PAWValidateInput })
 $CancelButton.Add_Click({ Exit-PAWDeploy })
 $SwitchStatusLabel = New-Object System.Windows.Forms.Label
 $SwitchStatusLabel.Text = 'Loading Hyper-V switches...'
-Add-PAWUiRibbon -Form $Form -ScriptPath $PSCommandPath -CloseButton $CancelButton -StatusLabel $SwitchStatusLabel
+if ($HostPanel) {
+    $virtualSection = $container.Controls['PAWVirtualMachineSection']
+    $guestSection = $container.Controls['PAWGuestOSSection']
+    $virtualSection.Location = New-Object Drawing.Point(4, 30)
+    $guestSection.Location = New-Object Drawing.Point(518, 30)
+    $virtualSection.Size = New-Object Drawing.Size(500, 414)
+    $guestSection.Size = New-Object Drawing.Size(500, 414)
+    $hostLabelFont = New-Object Drawing.Font('Segoe UI', 8.5, [Drawing.FontStyle]::Bold)
+    $hostDataFont = New-Object Drawing.Font('Segoe UI', 8.5)
+    $hostHeadingFont = New-Object Drawing.Font('Segoe UI', 11, [Drawing.FontStyle]::Bold)
+    foreach ($section in @($virtualSection, $guestSection)) {
+        foreach ($control in $section.Controls) {
+            if ($control.Font.Equals($FontHeading2)) { $control.Font = $hostHeadingFont }
+            elseif ($control.Font.Equals($Font1)) { $control.Font = $hostLabelFont }
+            elseif ($control.Font.Equals($FontData)) { $control.Font = $hostDataFont }
+        }
+    }
+    foreach ($row in @(
+        @{ Y = 4; Label = $VMLabel }
+        @{ Y = 34; Label = $TemplateLabel; Field = $TemplateListbox }
+        @{ Y = 59; Label = $VMnameLabel; Field = $VMnameTextBox }
+        @{ Y = 84; Label = $VMSwitchLabel; Field = $VMSwitchSelect; Link = $VMSwitchRefresh }
+        @{ Y = 109; Label = $VlanLabel; Field = $VlanTextBox }
+        @{ Y = 134; Label = $DiskModeLabel; Field = $DiskModeSelect }
+        @{ Y = 159; Label = $VHDXOverrideLabel; Field = $VHDXOverrideTextBox; Link = $VHDXOverrideBrowse }
+        @{ Y = 184; Label = $VMNameShieldedCheckBoxLabel; Check = $VMNameShieldedCheckBox }
+        @{ Y = 209; Label = $SkipLinkCheckBoxLabel; Check = $SkipLinkCheckBox }
+        @{ Y = 234; Label = $ShowVerboseCheckBoxLabel; Check = $ShowVerboseCheckBox }
+        @{ Y = 259; Label = $DJoinLabel }
+        @{ Y = 289; Label = $DJANameLabel; Field = $DJANameTextBox }
+        @{ Y = 314; Label = $DJAPasswordLabel; Field = $DJAPasswordTextBox }
+        @{ Y = 339; Label = $DJOULabel; Field = $DJOUTextBox }
+    )) {
+        $row.Label.Location = New-Object Drawing.Point(12, $row.Y)
+        if ($row.ContainsKey('Field')) {
+            $row.Field.Location = New-Object Drawing.Point(190, $row.Y)
+            if ($row.Field -ne $VlanTextBox) { $row.Field.Width = 290 }
+        }
+        if ($row.ContainsKey('Link')) { $row.Link.Location = New-Object Drawing.Point(130, $row.Y) }
+        if ($row.ContainsKey('Check')) {
+            $row.Check.Location = New-Object Drawing.Point(190, $row.Y)
+            $row.Check.Size = New-Object Drawing.Size(20, 20)
+        }
+    }
+    foreach ($row in @(
+        @{ Y = 4; Label = $VMGuesLabel }
+        @{ Y = 34; Label = $ApplicationBundleLabel; Field = $ApplicationBundleSelect }
+        @{ Y = 59; Label = $LPasswordLabel; Field = $LPasswordTextBox }
+        @{ Y = 84; Label = $VMNameCheckBoxLabel; Field = $OSDComputerNameTextBox; Check = $VMNameCheckBox }
+        @{ Y = 109; Label = $ExtraFolderLabel; Field = $ExtraFolderTextBox; Link = $ExtraFolderBrowse; Info = $PictureBox3 }
+        @{ Y = 134; Label = $RunCommandLabel; Field = $RunCommandTextBox; Link = $RunScriptRefresh; Info = $PictureBox4 }
+        @{ Y = 159; Label = $WDACPolicyLabel; Field = $WDACPolicySelect; Link = $WDACRefresh }
+        @{ Y = 184; Label = $DHCPCheckBoxLabel; Check = $DHCPCheckBox }
+        @{ Y = 209; Label = $IPAddressLabel; Field = $IPAddressTextBox }
+        @{ Y = 234; Label = $SubnetLabel; Field = $SubnetTextBox }
+        @{ Y = 259; Label = $DNS1Label; Field = $DNS1TextBox }
+        @{ Y = 284; Label = $DNS2Label; Field = $DNS2TextBox }
+        @{ Y = 309; Label = $GatewayLabel; Field = $GatewayTextBox }
+    )) {
+        $row.Label.Location = New-Object Drawing.Point(12, $row.Y)
+        if ($row.ContainsKey('Field')) {
+            $row.Field.Location = New-Object Drawing.Point(210, $row.Y)
+            if ($row.Field.Width -gt 150) { $row.Field.Width = 275 }
+        }
+        if ($row.ContainsKey('Link')) { $row.Link.Location = New-Object Drawing.Point(150, $row.Y) }
+        if ($row.ContainsKey('Info')) { $row.Info.Location = New-Object Drawing.Point(115, ($row.Y + 4)) }
+        if ($row.ContainsKey('Check')) {
+            $row.Check.Location = New-Object Drawing.Point(185, $row.Y)
+            $row.Check.Size = New-Object Drawing.Size(20, 20)
+        }
+    }
+    foreach ($control in @($SecurityBaseLineCheckBoxLabel, $SkipApplicationCheckBoxLabel, $SkipDiskEncryptionCheckBoxLabel)) { $control.Left = 12 }
+    foreach ($control in @($SecurityBaseLineCheckBox, $SkipApplicationCheckBox, $SkipDiskEncryptionCheckBox)) {
+        $control.Left = 185
+        $control.Size = New-Object Drawing.Size(20, 20)
+    }
+    foreach ($control in @($SkipRunScriptCheckBoxLabel, $SkipASRLabel, $SkipWDACLabel)) { $control.Left = 230 }
+    foreach ($control in @($SkipRunScriptCheckBox, $SkipASRCheckBox, $SkipWDACCheckBox)) {
+        $control.Left = 355
+        $control.Size = New-Object Drawing.Size(20, 20)
+    }
+    $TemplateStatusLabel.Location = New-Object Drawing.Point(4, 0)
+    $TemplateStatusLabel.Size = New-Object Drawing.Size(980, 25)
+    $TemplateStatusLabel.Text = 'No active templates. Create or activate a template in Templates, then return to Deploy.'
+    $SwitchStatusLabel.Location = New-Object Drawing.Point(4, 0)
+    $SwitchStatusLabel.Size = New-Object Drawing.Size(980, 25)
+    $container.Controls.Add($SwitchStatusLabel)
+    $ValidationLabel1.Location = New-Object Drawing.Point(8, 460)
+    $ValidationLabel2.Location = New-Object Drawing.Point(32, 463)
+    $CopyCMDButton.Location = New-Object Drawing.Point(655, 460)
+    $OkButton.Location = New-Object Drawing.Point(815, 460)
+    $CancelButton.Text = 'Home'
+    $CancelButton.Location = New-Object Drawing.Point(970, 460)
+    Set-PAWUiTheme -Control $container
+    $CopyCMDButton.Size = New-Object Drawing.Size(150, 30)
+    $OkButton.Size = New-Object Drawing.Size(150, 30)
+    $CancelButton.Size = New-Object Drawing.Size(60, 30)
+}
+else {
+    Add-PAWUiRibbon -Form $Form -ScriptPath $PSCommandPath -CloseButton $CancelButton -StatusLabel $SwitchStatusLabel
+}
 $TemplateListbox.Add_SelectedValueChanged({ Set-PAWDeployTemplate; Save-PAWUISettings })
 
 $DHCPCheckBox.Add_Click({ Invoke-PAWDeployToggleDHCP -Status $DHCPCheckBox.Checked; Save-PAWUISettings })
@@ -977,7 +1086,7 @@ $SkipApplicationCheckBox.Add_CheckedChanged({
 $SkipApplicationCheckBox.Add_Click({ Save-PAWUISettings })
 $ShowVerboseCheckBox.Add_Click({ Save-PAWUISettings; Write-PAWDeployUILog -Message ("ShowVerbose changed: {0}" -f $ShowVerboseCheckBox.Checked) })
 
-$CopyCMDButton.Add_Click({ Invoke-PAWCopyDeploymentCommand })
+$CopyCMDButton.Add_Click({ Invoke-PAWValidateInput -CopyCommand })
 $VHDXOverrideBrowse.Add_LinkClicked({
     try {
         $selectedFile = Select-PAWFilePath -InitialPath $VHDXOverrideTextBox.Text -Filter 'Virtual hard disks (*.vhd;*.vhdx)|*.vhd;*.vhdx'
@@ -1055,15 +1164,16 @@ Function Invoke-PAWDeployToggleDHCP ($Status) {
     $SubnetTextBox.Visible = $Visible
     $GatewayLabel.Visible = $Visible
     $GatewayTextBox.Visible = $Visible
-    $skipTop = if ($Visible) { $GatewayTextBox.Top + 40 } else { $DHCPCheckBox.Top + 30 }
+    $rowSpacing = if ($HostPanel) { 25 } else { 30 }
+    $skipTop = if ($Visible) { $GatewayTextBox.Top + $(if ($HostPanel) { 30 } else { 40 }) } else { $DHCPCheckBox.Top + 30 }
     foreach ($control in @($SecurityBaseLineCheckBoxLabel, $SecurityBaseLineCheckBox, $SkipRunScriptCheckBoxLabel, $SkipRunScriptCheckBox)) {
         $control.Top = $skipTop
     }
     foreach ($control in @($SkipApplicationCheckBoxLabel, $SkipApplicationCheckBox, $SkipASRLabel, $SkipASRCheckBox)) {
-        $control.Top = $skipTop + 30
+        $control.Top = $skipTop + $rowSpacing
     }
     foreach ($control in @($SkipDiskEncryptionCheckBoxLabel, $SkipDiskEncryptionCheckBox, $SkipWDACLabel, $SkipWDACCheckBox)) {
-        $control.Top = $skipTop + 60
+        $control.Top = $skipTop + 2 * $rowSpacing
     }
 
 }
@@ -1307,7 +1417,12 @@ Function Set-PAWDeployTemplate {
     $CopyCMDButton.Enabled = $OkButton.Enabled
 }
 function Exit-PAWDeploy() {
-    $Form.close()
+    if ($HostPanel) {
+        $LPasswordTextBox.Clear()
+        $DJAPasswordTextBox.Clear()
+        $Form.Controls['PAWOceanNavigation'].Controls['PAWOceanHomeNavigation'].PerformClick()
+    }
+    else { $Form.Close() }
 }
 
 Function Write-PAWDeployUILog {
@@ -1328,11 +1443,28 @@ Function Write-PAWDeployUILog {
 }
 
 Function Invoke-PAWValidateInput {
+    param([switch]$CopyCommand)
 
     $ValidationError = $false
 
     # Validate input
     $fieldColor = (Get-PAWUiPalette).Field
+    $SubnetTextBox.BackColor = $fieldColor
+    $ValidationLabel1.Visible = $false
+    $ValidationLabel2.Visible = $false
+    $ValidationLabel2.Text = " Fix validation errors"
+
+    if (-not $DHCPCheckBox.Checked -and -not (Test-PAWIPv4PrefixLength -PrefixLength $SubnetTextBox.Text)) {
+        $ValidationError = $true
+        $SubnetTextBox.BackColor = $Palette.Accent
+        $ValidationLabel2.Text = ' Enter only the subnet prefix length (0-32), e.g. 24.'
+        [void]$SubnetTextBox.Focus()
+    }
+    elseif ($CopyCommand) {
+        Invoke-PAWCopyDeploymentCommand
+        return
+    }
+
     $TemplateListbox.BackColor = $fieldColor
     $VMSwitchSelect.BackColor = $fieldColor
     $LPasswordTextBox.BackColor = $fieldColor
@@ -1341,10 +1473,6 @@ Function Invoke-PAWValidateInput {
     $DJAPasswordTextBox.BackColor = $fieldColor
     $VMnameTextBox.BackColor = $fieldColor
     $VHDXOverrideTextBox.BackColor = $fieldColor
-
-    $ValidationLabel1.Visible = $false
-    $ValidationLabel2.Visible = $false
-    $ValidationLabel2.Text = " Fix validation errors"
 
     if ([string]::IsNullOrWhiteSpace($VMnameTextBox.Text)) {
         $ValidationError = $true
@@ -1523,7 +1651,7 @@ $deploymentCommand
         throw
     }
     Write-PAWDeployUILog -Message ("Build launched. Template={0}; VM={1}; ShowVerbose={2}; UILog={3}" -f $Template, $VMName, $ShowVerbose, $Script:UILogFile)
-    $Form.close()
+    Exit-PAWDeploy
 }
 
 Function Save-PAWUISettings {
@@ -1603,23 +1731,18 @@ $ApplicationBundleSelect.Enabled = -not $SkipApplicationCheckBox.Checked
 
 if ($Templates.Count -eq 0) {
     $TemplateStatusLabel.Visible = $true
-    $Form.Controls['PAWVirtualMachineSection'].Enabled = $false
-    $Form.Controls['PAWGuestOSSection'].Enabled = $false
+    $container.Controls['PAWVirtualMachineSection'].Enabled = $false
+    $container.Controls['PAWGuestOSSection'].Enabled = $false
     $CopyCMDButton.Visible = $true
     $SwitchStatusLabel.Text = ''
     Write-PAWDeployUILog -Level WARN -Message "No active templates found in: $TemplateFolder"
 }
 
-$Form.Add_FormClosing({
-        if ($Templates.Count -gt 0) { Save-PAWUISettings }
-        Write-PAWDeployUILog -Message 'UI closed.'
-    })
-
-if ($PSBoundParameters.ContainsKey('WindowX') -and $PSBoundParameters.ContainsKey('WindowY')) {
+if (-not $HostPanel -and $PSBoundParameters.ContainsKey('WindowX') -and $PSBoundParameters.ContainsKey('WindowY')) {
     $Form.StartPosition = 'Manual'
     $Form.Location = New-Object System.Drawing.Point($WindowX, $WindowY)
 }
-$Form.Text = $script:PAWToolTitle
+if (-not $HostPanel) { $Form.Text = $script:PAWToolTitle }
 
 function Set-PAWSwitchLoadError {
     param([string]$Message)
@@ -1703,6 +1826,48 @@ $switchTimer = [System.Windows.Forms.Timer]::new()
 $switchTimer.Interval = 100
 $switchTimer.Add_Tick({ Complete-PAWSwitchLoad })
 $VMSwitchRefresh.Add_LinkClicked({ Start-PAWSwitchLoad })
+if ($HostPanel) {
+    $container.Add_VisibleChanged({
+        if (-not $container.Visible -or $Templates.Count -gt 0) { return }
+        try {
+            $script:Templates = @(Get-PAWDeployActiveTemplates)
+            if ($Templates.Count -gt 0) {
+                foreach ($template in $Templates) { [void]$TemplateListbox.Items.Add($template.Name) }
+                $TemplateStatusLabel.Visible = $false
+                $virtualSection.Enabled = $true
+                $guestSection.Enabled = $true
+                Start-PAWSwitchLoad
+            }
+        }
+        catch {
+            Write-PAWDeployUILog -Level ERROR -Message "Template refresh failed: $($_.Exception.Message)"
+            Show-PAWUiError -Title 'Template refresh failed' -ErrorRecord $_ -Copyable -Owner $Form
+        }
+    })
+    $container.Add_Disposed({
+        if ($Templates.Count -gt 0) { Save-PAWUISettings }
+        Write-PAWDeployUILog -Message 'UI closed.'
+        $switchTimer.Dispose()
+        if ($script:SwitchQuery) { $script:SwitchQuery.Dispose(); $script:SwitchQuery = $null }
+        if ($null -ne $InfoLogo) { $InfoLogo.Dispose() }
+        $ExtraFolderToolTip.Dispose()
+        $RunCommandInfoToolTip.Dispose()
+        $Font1.Dispose()
+        $FontHeading1.Dispose()
+        $FontHeading2.Dispose()
+        $FontHeading3.Dispose()
+        $FontData.Dispose()
+        $hostLabelFont.Dispose()
+        $hostDataFont.Dispose()
+        $hostHeadingFont.Dispose()
+    })
+    if ($Templates.Count -gt 0) { Start-PAWSwitchLoad }
+    return
+}
+$Form.Add_FormClosing({
+        if ($Templates.Count -gt 0) { Save-PAWUISettings }
+        Write-PAWDeployUILog -Message 'UI closed.'
+    })
 $Form.Add_Shown({ Set-PAWWindowForeground -Form $Form })
 $Form.Add_Shown({
         if ($PAWDebug) {

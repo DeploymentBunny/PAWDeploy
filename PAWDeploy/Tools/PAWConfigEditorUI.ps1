@@ -16,7 +16,6 @@
             - VMFolder                (Settings.HyperV.VMFolder)
             - InstallFolder           (Settings.Configuration.InstallFolder)
             - VHDFolder               (Settings.Configuration.VHDFolder)
-            - SecurityBaseLineFolder  (Settings.Configuration.SecurityBaseLineFolder)
 
     Save writes the general fields back to Config.json (CustomerData,
     HyperV and Configuration sections) and removes the legacy HyperV.VMLocation
@@ -49,7 +48,7 @@
     Opens the editor for a specific Config.json file.
 
 .NOTES
-    Version : 2.0.0.28
+    Version : 2.0.0.32
     Author  : The Fantastic PAWDeploy Team
     Requires: PowerShell 5.1+.
     Files   : Config.json must exist at the resolved ConfigPath before the editor opens.
@@ -65,7 +64,8 @@ param(
     [string]$EditorMode = 'Configuration',
     [string]$LogPath,
     [int]$WindowX,
-    [int]$WindowY
+    [int]$WindowY,
+    [object]$HostPanel
 )
 
 if ($PSBoundParameters.ContainsKey('LogPath')) {
@@ -99,8 +99,8 @@ $pawUtilityManifestPath = Join-Path $scriptFolder 'Functions\PAWUtility\PAWUtili
 if (-not (Test-Path -LiteralPath $pawUtilityManifestPath -PathType Leaf)) {
     throw "Required module not found: $pawUtilityManifestPath"
 }
-Import-Module -Name $pawUtilityManifestPath -Force -ErrorAction Stop
-$script:PAWToolTitle = Set-PAWScriptTitle -ScriptPath $PSCommandPath
+Import-Module -Name $pawUtilityManifestPath -Force:($null -eq $HostPanel) -ErrorAction Stop
+$script:PAWToolTitle = if ($null -eq $HostPanel) { Set-PAWScriptTitle -ScriptPath $PSCommandPath } else { '' }
 if ($EditorMode -eq 'Templates') {
     $script:PAWToolTitle = $script:PAWToolTitle.Replace('PAWConfigEditorUI.ps1', 'PAW Template Editor')
 }
@@ -112,7 +112,7 @@ $pawUiUtilityManifestPath = Join-Path $scriptFolder 'Functions\PAWUIUtility\PAWU
 if (-not (Test-Path -LiteralPath $pawUiUtilityManifestPath -PathType Leaf)) {
     throw "Required module not found: $pawUiUtilityManifestPath"
 }
-Import-Module -Name $pawUiUtilityManifestPath -Force -ErrorAction Stop
+Import-Module -Name $pawUiUtilityManifestPath -Force:($null -eq $HostPanel) -ErrorAction Stop
 
 if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
     $ConfigPath = Join-Path $scriptFolder 'Config\Config.json'
@@ -130,6 +130,9 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName Microsoft.VisualBasic
+if ($PSBoundParameters.ContainsKey('HostPanel') -and $HostPanel -isnot [System.Windows.Forms.Panel]) {
+    throw 'HostPanel must be a Windows Forms panel.'
+}
 
 $Font1 = [System.Drawing.Font]::new('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
 $FontHeading1 = [System.Drawing.Font]::new('Segoe UI', 24, [System.Drawing.FontStyle]::Bold)
@@ -291,8 +294,6 @@ function Save-PAWConfigFromUi {
         [Parameter(Mandatory = $true)]
         [System.Windows.Forms.TextBox]$TxtVhdFolder,
         [Parameter(Mandatory = $true)]
-        [System.Windows.Forms.TextBox]$TxtSecurityBaselineFolder,
-        [Parameter(Mandatory = $true)]
         [string]$OutputPath
     )
 
@@ -321,8 +322,7 @@ function Save-PAWConfigFromUi {
 
     $JsonData.Settings.Configuration | Add-Member -NotePropertyName InstallFolder -NotePropertyValue ([string]$TxtInstallFolder.Text) -Force
     $JsonData.Settings.Configuration | Add-Member -NotePropertyName VHDFolder -NotePropertyValue ([string]$TxtVhdFolder.Text) -Force
-    $JsonData.Settings.Configuration | Add-Member -NotePropertyName SecurityBaseLineFolder -NotePropertyValue ([string]$TxtSecurityBaselineFolder.Text) -Force
-    foreach ($name in @('TemplateFolder', 'TemplatesFolder', 'Templates')) {
+    foreach ($name in @('TemplateFolder', 'TemplatesFolder', 'Templates', 'SecurityBaseLineFolder', 'SecurityBaselines')) {
         $JsonData.Settings.Configuration.PSObject.Properties.Remove($name)
     }
     $JsonData.Settings.Configuration.PSObject.Properties.Remove('PAWFiles')
@@ -346,27 +346,29 @@ $script:ConfigJson = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Jso
 $script:TemplateColumns = @('Name')
 $script:TemplateFilePathsByName = @{}
 
-[System.Windows.Forms.Application]::EnableVisualStyles()
-try {
-    [System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
-}
-catch {
-    Write-PAWLog -Level 'WARN' -Message ('SetUnhandledExceptionMode skipped: ' + $_.Exception.Message) -LogPath $LogPath
-}
-[System.Windows.Forms.Application]::add_ThreadException({
-    param($senderObj, $e)
-    Write-PAWLog -Level 'ERROR' -Message 'Unhandled UI thread exception.' -Exception $e.Exception -LogPath $LogPath
-})
-[System.AppDomain]::CurrentDomain.add_UnhandledException({
-    param($senderObj, $e)
-    $ex = $e.ExceptionObject -as [System.Exception]
-    if ($null -ne $ex) {
-        Write-PAWLog -Level 'ERROR' -Message 'Unhandled AppDomain exception.' -Exception $ex -LogPath $LogPath
+if ($null -eq $HostPanel) {
+    [System.Windows.Forms.Application]::EnableVisualStyles()
+    try {
+        [System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
     }
-    else {
-        Write-PAWLog -Level 'ERROR' -Message 'Unhandled AppDomain exception with non-Exception payload.' -LogPath $LogPath
+    catch {
+        Write-PAWLog -Level 'WARN' -Message ('SetUnhandledExceptionMode skipped: ' + $_.Exception.Message) -LogPath $LogPath
     }
-})
+    [System.Windows.Forms.Application]::add_ThreadException({
+        param($senderObj, $e)
+        Write-PAWLog -Level 'ERROR' -Message 'Unhandled UI thread exception.' -Exception $e.Exception -LogPath $LogPath
+    })
+    [System.AppDomain]::CurrentDomain.add_UnhandledException({
+        param($senderObj, $e)
+        $ex = $e.ExceptionObject -as [System.Exception]
+        if ($null -ne $ex) {
+            Write-PAWLog -Level 'ERROR' -Message 'Unhandled AppDomain exception.' -Exception $ex -LogPath $LogPath
+        }
+        else {
+            Write-PAWLog -Level 'ERROR' -Message 'Unhandled AppDomain exception with non-Exception payload.' -LogPath $LogPath
+        }
+    })
+}
 
 # Log DataGridView data errors instead of showing the WinForms "DataGridView Default Error" dialog.
 $script:PAWGridDataErrorHandler = {
@@ -390,19 +392,27 @@ $script:PAWGridDataErrorHandler = {
 
 
 
-$form = New-Object System.Windows.Forms.Form
-$form.Text = 'Truesec PAW Deployment Toolkit - Enterprise Edition'
-$form.StartPosition = 'CenterScreen'
-$form.Size = New-Object System.Drawing.Size(1344, 756)
-$form.MinimumSize = New-Object System.Drawing.Size(1344, 756)
-$form.MaximumSize = New-Object System.Drawing.Size(1344, 756)
-$form.MaximizeBox = $false
-$form.Font = $Font1
-$form.BackColor = $Palette.Background
+if ($null -ne $HostPanel) {
+    $form = $HostPanel.FindForm()
+    if ($null -eq $form) { throw 'The editor host must belong to a form.' }
+    $container = $HostPanel
+}
+else {
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = 'Truesec PAW Deployment Toolkit - Enterprise Edition'
+    $form.StartPosition = 'CenterScreen'
+    $form.Size = New-Object System.Drawing.Size(1344, 756)
+    $form.MinimumSize = New-Object System.Drawing.Size(1344, 756)
+    $form.MaximumSize = New-Object System.Drawing.Size(1344, 756)
+    $form.MaximizeBox = $false
+    $form.Font = $Font1
+    $form.BackColor = $Palette.Background
+    $container = $form
+}
 
 $editorTabs = New-Object System.Windows.Forms.TabControl
-$editorTabs.Location = New-Object System.Drawing.Point(10, 75)
-$editorTabs.Size = New-Object System.Drawing.Size(1300, 585)
+$editorTabs.Location = if ($HostPanel) { New-Object System.Drawing.Point(0, 0) } else { New-Object System.Drawing.Point(10, 75) }
+$editorTabs.Size = if ($HostPanel) { New-Object System.Drawing.Size(1035, 500) } else { New-Object System.Drawing.Size(1300, 585) }
 $configurationTab = New-Object System.Windows.Forms.TabPage
 $configurationTab.Text = 'Configuration'
 $templatesTab = New-Object System.Windows.Forms.TabPage
@@ -419,16 +429,16 @@ else {
     [void]$editorTabs.TabPages.Remove($templatesTab)
     [void]$editorTabs.TabPages.Remove($transferTab)
 }
-$form.Controls.Add($editorTabs)
+$container.Controls.Add($editorTabs)
 
 # Set the Icon for the GUI
-$form.Icon = Get-PAWWindowIcon
+if (-not $HostPanel) { $form.Icon = Get-PAWWindowIcon }
 
 $groupGeneral = New-Object System.Windows.Forms.GroupBox
 $groupGeneral.Text = 'General Settings'
 $groupGeneral.Name = 'PAWGeneralSettings'
 $groupGeneral.Location = New-Object System.Drawing.Point(342, 10)
-$groupGeneral.Size = New-Object System.Drawing.Size(940, 300)
+$groupGeneral.Size = New-Object System.Drawing.Size(940, 235)
 $groupGeneral.Font = $Font1
 $configurationTab.Controls.Add($groupGeneral)
 
@@ -490,8 +500,8 @@ $linkBrowseVmFolder.AccessibleName = 'Browse for Virtual Machine Folder'
 $linkBrowseVmFolder.Location = New-Object System.Drawing.Point -ArgumentList $browseLeft, ($firstRowTop + ($rowHeight * 2) + 4)
 $linkBrowseVmFolder.AutoSize = $true
 $linkBrowseVmFolder.LinkBehavior = [System.Windows.Forms.LinkBehavior]::AlwaysUnderline
-$linkBrowseVmFolder.LinkColor = $Palette.Accent
-$linkBrowseVmFolder.ActiveLinkColor = $Palette.Accent
+$linkBrowseVmFolder.LinkColor = $Palette.AccentForeground
+$linkBrowseVmFolder.ActiveLinkColor = $Palette.AccentForeground
 $groupGeneral.Controls.Add($linkBrowseVmFolder)
 
 $labelInstallFolder = New-Object System.Windows.Forms.Label
@@ -530,33 +540,9 @@ $linkBrowseVhdFolder.AccessibleName = 'Browse for Virtual Harddisk Folder'
 $linkBrowseVhdFolder.Location = New-Object System.Drawing.Point -ArgumentList $browseLeft, ($firstRowTop + ($rowHeight * 4) + 4)
 $linkBrowseVhdFolder.AutoSize = $true
 $linkBrowseVhdFolder.LinkBehavior = [System.Windows.Forms.LinkBehavior]::AlwaysUnderline
-$linkBrowseVhdFolder.LinkColor = $Palette.Accent
-$linkBrowseVhdFolder.ActiveLinkColor = $Palette.Accent
+$linkBrowseVhdFolder.LinkColor = $Palette.AccentForeground
+$linkBrowseVhdFolder.ActiveLinkColor = $Palette.AccentForeground
 $groupGeneral.Controls.Add($linkBrowseVhdFolder)
-
-$labelSecurityBaselineFolder = New-Object System.Windows.Forms.Label
-$labelSecurityBaselineFolder.Text = 'Security Baseline Folder'
-$labelSecurityBaselineFolder.Location = New-Object System.Drawing.Point -ArgumentList $labelLeft, ($firstRowTop + ($rowHeight * 5))
-$labelSecurityBaselineFolder.Size = New-Object System.Drawing.Size($labelWidth, 24)
-$labelSecurityBaselineFolder.TextAlign = 'MiddleRight'
-$labelSecurityBaselineFolder.Font = $Font1
-$groupGeneral.Controls.Add($labelSecurityBaselineFolder)
-
-$txtSecurityBaselineFolder = New-Object System.Windows.Forms.TextBox
-$txtSecurityBaselineFolder.Location = New-Object System.Drawing.Point -ArgumentList $inputLeft, ($firstRowTop + ($rowHeight * 5))
-$txtSecurityBaselineFolder.Size = New-Object System.Drawing.Size($inputWidth, 25)
-$txtSecurityBaselineFolder.Font = $FontData
-$groupGeneral.Controls.Add($txtSecurityBaselineFolder)
-
-$linkBrowseSecurityBaselineFolder = New-Object System.Windows.Forms.LinkLabel
-$linkBrowseSecurityBaselineFolder.Text = 'Browse'
-$linkBrowseSecurityBaselineFolder.AccessibleName = 'Browse for Security Baseline Folder'
-$linkBrowseSecurityBaselineFolder.Location = New-Object System.Drawing.Point -ArgumentList $browseLeft, ($firstRowTop + ($rowHeight * 5) + 4)
-$linkBrowseSecurityBaselineFolder.AutoSize = $true
-$linkBrowseSecurityBaselineFolder.LinkBehavior = [System.Windows.Forms.LinkBehavior]::AlwaysUnderline
-$linkBrowseSecurityBaselineFolder.LinkColor = $Palette.Accent
-$linkBrowseSecurityBaselineFolder.ActiveLinkColor = $Palette.Accent
-$groupGeneral.Controls.Add($linkBrowseSecurityBaselineFolder)
 
 # --- New UI Layout for lower right ---
 # Shrink grid, add right column for template actions, left column for Save Config, Close button bottom right
@@ -576,7 +562,7 @@ $gridTemplates.EditMode = 'EditOnEnter'
 $gridTemplates.Font = $FontData
 $gridTemplates.Name = 'gridTemplates'
 $gridTemplates.add_DataError($script:PAWGridDataErrorHandler)
-$form.Controls.Add($gridTemplates)
+$container.Controls.Add($gridTemplates)
 
 # Shrink the template grid to make space for side columns
 $gridTemplates.Width = 800
@@ -587,7 +573,7 @@ $gridTemplates.Location = New-Object System.Drawing.Point(15, 400)
 $panelSaveConfig = New-Object System.Windows.Forms.Panel
 $panelSaveConfig.Name = 'PAWSaveConfiguration'
 $panelSaveConfig.Size = New-Object System.Drawing.Size(200, 30)
-$panelSaveConfig.Location = New-Object System.Drawing.Point(1082, 320)
+$panelSaveConfig.Location = New-Object System.Drawing.Point(1082, 255)
 $configurationTab.Controls.Add($panelSaveConfig)
 $configurationTab.Add_Layout({
     param($sender, $eventArgs)
@@ -599,7 +585,7 @@ $configurationTab.Add_Layout({
 
 $labelTheme = New-Object System.Windows.Forms.Label
 $labelTheme.Text = 'UI Theme'
-$labelTheme.Location = New-Object System.Drawing.Point -ArgumentList $labelLeft, ($firstRowTop + ($rowHeight * 7))
+$labelTheme.Location = New-Object System.Drawing.Point -ArgumentList $labelLeft, ($firstRowTop + ($rowHeight * 5))
 $labelTheme.Size = New-Object System.Drawing.Size($labelWidth, 24)
 $labelTheme.TextAlign = 'MiddleRight'
 $labelTheme.Font = $Font1
@@ -607,9 +593,10 @@ $groupGeneral.Controls.Add($labelTheme)
 $themeSelect = New-Object System.Windows.Forms.ComboBox
 $themeSelect.Name = 'PAWThemeSelect'
 $themeSelect.DropDownStyle = 'DropDownList'
-$themeSelect.Location = New-Object System.Drawing.Point -ArgumentList $inputLeft, ($firstRowTop + ($rowHeight * 7))
+$themeSelect.Location = New-Object System.Drawing.Point -ArgumentList $inputLeft, ($firstRowTop + ($rowHeight * 5))
 $themeSelect.Size = New-Object System.Drawing.Size(200, 25)
-$themeSelect.Items.AddRange(@('Dark', 'Light'))
+$themeSelect.Items.AddRange(@('Ocean', 'Incident', 'Calm', 'Matrix'))
+if ($themeSelect.Items.IndexOf($Palette.Theme) -lt 0) { [void]$themeSelect.Items.Add($Palette.Theme) }
 $themeSelect.SelectedItem = $Palette.Theme
 $groupGeneral.Controls.Add($themeSelect)
 $themeSelect.Add_SelectionChangeCommitted({
@@ -719,15 +706,17 @@ $btnClose.Text = 'Close'
 $btnClose.Size = New-Object System.Drawing.Size(150, 30)
 $btnClose.Location = New-Object System.Drawing.Point(1160, 665)
 Set-PAWThemedButton -Button $btnClose
-$form.Controls.Add($btnClose)
-$btnClose.BringToFront()
+if (-not $HostPanel) {
+    $form.Controls.Add($btnClose)
+    $btnClose.BringToFront()
+}
 
 $linkBrowseVhdFolder.Add_LinkClicked({
     try {
         $selectedPath = Select-PAWFolderPath -InitialPath ([string]$txtVhdFolder.Text) -Description 'Select VHDFolder'
         if (-not [string]::IsNullOrWhiteSpace($selectedPath)) {
             $txtVhdFolder.Text = $selectedPath
-            $dropdownPaths = Update-PAWResolvedDropdownSourcePaths -ConfigPath $ConfigPath -VhdFolderText ([string]$txtVhdFolder.Text) -SecurityBaselineFolderText ([string]$txtSecurityBaselineFolder.Text)
+            $dropdownPaths = Update-PAWResolvedDropdownSourcePaths -ConfigPath $ConfigPath -VhdFolderText ([string]$txtVhdFolder.Text)
             $script:ResolvedVhdFolder = $dropdownPaths.VhdFolder
             $script:ResolvedSecurityBaselineFolder = $dropdownPaths.SecurityBaselineFolder
             $script:ResolvedCustomScriptsFolder = $dropdownPaths.CustomScriptsFolder
@@ -747,22 +736,6 @@ $linkBrowseVmFolder.Add_LinkClicked({
     }
     catch {
         Show-PAWUiError -Title 'Browse VMFolder Failed' -ErrorRecord $_ -LogPath $LogPath
-    }
-})
-
-$linkBrowseSecurityBaselineFolder.Add_LinkClicked({
-    try {
-        $selectedPath = Select-PAWFolderPath -InitialPath ([string]$txtSecurityBaselineFolder.Text) -Description 'Select SecurityBaseLineFolder'
-        if (-not [string]::IsNullOrWhiteSpace($selectedPath)) {
-            $txtSecurityBaselineFolder.Text = $selectedPath
-            $dropdownPaths = Update-PAWResolvedDropdownSourcePaths -ConfigPath $ConfigPath -VhdFolderText ([string]$txtVhdFolder.Text) -SecurityBaselineFolderText ([string]$txtSecurityBaselineFolder.Text)
-            $script:ResolvedVhdFolder = $dropdownPaths.VhdFolder
-            $script:ResolvedSecurityBaselineFolder = $dropdownPaths.SecurityBaselineFolder
-            $script:ResolvedCustomScriptsFolder = $dropdownPaths.CustomScriptsFolder
-        }
-    }
-    catch {
-        Show-PAWUiError -Title 'Browse SecurityBaseLineFolder Failed' -ErrorRecord $_ -LogPath $LogPath
     }
 })
 
@@ -818,7 +791,7 @@ $gridTemplateSettings.add_DataBindingComplete({
         param($settingName)
         Get-PAWTemplateSettingAllowedValues -SettingName $settingName
     }
-        Set-PAWTemplateEditorColumnWidths -Grid $gridTemplateSettings -KeyWidth 300 -ValueWidth 900
+        Set-PAWTemplateEditorColumnWidths -Grid $gridTemplateSettings -KeyWidth 300 -ValueWidth $(if ($HostPanel) { 650 } else { 900 })
     }
     catch {
         Write-PAWLog -Level 'WARN' -Message ("Failed to apply template editor grid formatting: {0}" -f $_.Exception.Message) -LogPath $LogPath
@@ -836,7 +809,14 @@ $script:CachedUnattendLocaleOptions = $null
 function Import-PAWUiFromJson {
     param([object]$JsonData)
     $configuredTheme = [string](Get-PAWJsonPropertyValue -Object $JsonData.Settings.Configuration -Name 'UITheme')
-    $themeSelect.SelectedItem = if ($configuredTheme -in @('Dark', 'Light')) { $configuredTheme } else { (Get-PAWUiPalette).Theme }
+    if ([string]::IsNullOrWhiteSpace($configuredTheme) -or $configuredTheme -in @('System', 'Dark', 'Light')) {
+        $configuredTheme = 'Ocean'
+    }
+    if ($themeSelect.Items.IndexOf($configuredTheme) -lt 0) {
+        $null = Get-PAWUiPalette -Theme $configuredTheme
+        [void]$themeSelect.Items.Add($configuredTheme)
+    }
+    $themeSelect.SelectedItem = $configuredTheme
 
     $txtOrgName.Text = [string](Get-PAWJsonPropertyValue -Object $JsonData.Settings.CustomerData -Name 'OrgName')
     $txtFullName.Text = [string](Get-PAWJsonPropertyValue -Object $JsonData.Settings.CustomerData -Name 'FullName')
@@ -850,12 +830,9 @@ function Import-PAWUiFromJson {
     $txtInstallFolder.Text = [string](Get-PAWJsonPropertyValue -Object $JsonData.Settings.Configuration -Name 'InstallFolder')
     $vhdFolderText = [string](Get-PAWJsonPropertyValue -Object $JsonData.Settings.Configuration -Name 'VHDFolder')
     $txtVhdFolder.Text = $vhdFolderText
-    $securityBaselineFolderText = [string](Get-PAWJsonPropertyValue -Object $JsonData.Settings.Configuration -Name 'SecurityBaseLineFolder')
-    $txtSecurityBaselineFolder.Text = $securityBaselineFolderText
-
     $resolvedTemplateFolder = Split-Path -Parent (Resolve-Path -LiteralPath $ConfigPath -ErrorAction Stop).Path
 
-    $dropdownPaths = Update-PAWResolvedDropdownSourcePaths -ConfigPath $ConfigPath -VhdFolderText ([string]$txtVhdFolder.Text) -SecurityBaselineFolderText ([string]$txtSecurityBaselineFolder.Text)
+    $dropdownPaths = Update-PAWResolvedDropdownSourcePaths -ConfigPath $ConfigPath -VhdFolderText ([string]$txtVhdFolder.Text)
     $script:ResolvedVhdFolder = $dropdownPaths.VhdFolder
     $script:ResolvedSecurityBaselineFolder = $dropdownPaths.SecurityBaselineFolder
     $script:ResolvedCustomScriptsFolder = $dropdownPaths.CustomScriptsFolder
@@ -1083,7 +1060,7 @@ function Get-PAWTemplateSettingAllowedValues {
                 return @('NA') + @($baselineFolders | Where-Object { $_ -ne 'NA' })
             }
             catch {
-                Write-PAWLog -Level 'WARN' -Message ("Failed to read baseline folders from SecurityBaseLineFolder '{0}': {1}" -f $script:ResolvedSecurityBaselineFolder, $_.Exception.Message) -LogPath $LogPath
+                Write-PAWLog -Level 'WARN' -Message ("Failed to read baseline folders from Resources\SecurityBaselines '{0}': {1}" -f $script:ResolvedSecurityBaselineFolder, $_.Exception.Message) -LogPath $LogPath
                 return @('NA')
             }
         }
@@ -1232,7 +1209,7 @@ function Select-PAWTemplateByIndex {
         param($settingName)
         Get-PAWTemplateSettingAllowedValues -SettingName $settingName
     }
-    Set-PAWTemplateEditorColumnWidths -Grid $gridTemplateSettings -KeyWidth 300 -ValueWidth 900
+    Set-PAWTemplateEditorColumnWidths -Grid $gridTemplateSettings -KeyWidth 300 -ValueWidth $(if ($HostPanel) { 650 } else { 900 })
 
     if ($gridTemplateSettings.Rows.Count -gt 0) {
         $gridTemplateSettings.ClearSelection()
@@ -1248,7 +1225,12 @@ function Select-PAWTemplateByIndex {
 }
 
 
-$script:EditorUiState = Import-PAWEditorUiSettings
+$script:EditorUiState = if ($HostPanel) {
+    Import-PAWEditorUiSettings -SettingsFile $script:SettingsFile -OnError {
+        param($errorRecord)
+        Write-PAWLog -Level 'WARN' -Message "Failed to load editor settings: $($errorRecord.Exception.Message)" -LogPath $LogPath
+    }
+} else { Import-PAWEditorUiSettings }
 
 
 $btnReload.Add_Click({
@@ -1269,8 +1251,9 @@ $btnReload.Add_Click({
 function Save-PAWEditorTheme {
     param(
         [Parameter(Mandatory = $true)][string]$ConfigPath,
-        [Parameter(Mandatory = $true)][ValidateSet('Dark', 'Light')][string]$Theme
+        [Parameter(Mandatory = $true)][string]$Theme
     )
+    $null = Get-PAWUiPalette -Theme $Theme
     $path = $ConfigPath
     $config = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
     $config.Settings.Configuration | Add-Member -NotePropertyName UITheme -NotePropertyValue $Theme -Force
@@ -1287,7 +1270,6 @@ $btnSave.Add_Click({
             -TxtVmFolder $txtVmFolder `
             -TxtInstallFolder $txtInstallFolder `
             -TxtVhdFolder $txtVhdFolder `
-            -TxtSecurityBaselineFolder $txtSecurityBaselineFolder `
             -OutputPath $ConfigPath
 
         if ($null -ne $themeSelect.SelectedItem) {
@@ -1532,7 +1514,7 @@ function Invoke-PAWTemplateImportDialog {
             }
             catch { Show-PAWUiError -Title 'Template Refresh Failed' -ErrorRecord $_ -LogPath $LogPath }
         }
-        $form.Text = $script:PAWToolTitle
+        if (-not $HostPanel) { $form.Text = $script:PAWToolTitle }
     }
 }
 
@@ -1564,7 +1546,7 @@ function Invoke-PAWTemplateExportDialog {
             "Exported templates:`n$($result.Destination -join "`n")", 'Export complete', 'OK', 'Information')
     }
     catch { Show-PAWUiError -Title 'Template Export Failed' -ErrorRecord $_ -LogPath $LogPath }
-    finally { $form.Text = $script:PAWToolTitle }
+    finally { if (-not $HostPanel) { $form.Text = $script:PAWToolTitle } }
 }
 
 $btnImportTemplates.Add_Click({ Invoke-PAWTemplateImportDialog })
@@ -1580,11 +1562,27 @@ $editorTabs.Add_SelectedIndexChanged({
     }
 })
 
-$btnClose.Add_Click({
-    Write-PAWLog -Message 'Editor closed by user.' -LogPath $LogPath
-    $form.Close()
-})
-Add-PAWUiRibbon -Form $form -ScriptPath $PSCommandPath -CloseButton $btnClose
+if ($HostPanel) {
+    $btnClose.Dispose()
+    Set-PAWUiTheme -Control $container
+    $panelTemplateActions.Size = New-Object System.Drawing.Size(1010, 30)
+    $x = 0
+    foreach ($button in @($btnSelectTemplate, $btnAddTemplate, $btnRemoveTemplate, $btnCopyTemplate, $btnReload, $btnSaveTemplate)) {
+        $button.Location = New-Object System.Drawing.Point($x, 0)
+        $button.Size = New-Object System.Drawing.Size(160, 30)
+        $x += 168
+    }
+    $panelTemplateEditor.Size = New-Object System.Drawing.Size(1010, 390)
+    $transferLabel.Width = 980
+    $transferTemplates.Size = New-Object System.Drawing.Size(980, 300)
+}
+else {
+    $btnClose.Add_Click({
+        Write-PAWLog -Message 'Editor closed by user.' -LogPath $LogPath
+        $form.Close()
+    })
+    Add-PAWUiRibbon -Form $form -ScriptPath $PSCommandPath -CloseButton $btnClose
+}
 
 try {
     Import-PAWUiFromJson -JsonData $script:ConfigJson
@@ -1611,9 +1609,24 @@ catch {
 }
 
 $form.Add_FormClosing({
-    Save-PAWEditorUiSettings
+    if ($HostPanel) {
+        $null = Save-PAWEditorUiSettings -Form $form -SelectedTemplateName $txtSelectedTemplate.Text -SettingsFile $script:SettingsFile -OnError {
+            param($errorRecord)
+            Write-PAWLog -Level 'ERROR' -Message "Failed to save editor settings: $($errorRecord.Exception.Message)" -LogPath $LogPath
+        }
+    }
+    else { Save-PAWEditorUiSettings }
 })
 
+if ($HostPanel) {
+    $HostPanel.Add_Disposed({
+        $Font1.Dispose()
+        $FontHeading1.Dispose()
+        $FontHeading2.Dispose()
+        $FontData.Dispose()
+    }.GetNewClosure())
+    return
+}
 if ($PSBoundParameters.ContainsKey('WindowX') -and $PSBoundParameters.ContainsKey('WindowY')) {
     $form.StartPosition = 'Manual'
     $form.Location = New-Object System.Drawing.Point($WindowX, $WindowY)

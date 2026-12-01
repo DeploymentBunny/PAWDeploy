@@ -270,7 +270,8 @@ because a partly deployed VM may already be in use. This applies to the engine's
 `finally` and to startup recovery. Guest baseline/application folders are retained
 on failure while autologon/setup secrets are still removed when the guest is
 reachable. Host temporary/credential files and recorded mounts are cleaned
-independently, and directory deletion refuses reparse points.
+independently, and directory deletion refuses reparse points other than
+Windows Data Deduplication files.
 
 Never populate this record from unrelated resources.
 Independent steps continue after errors, which are warned, optionally written
@@ -357,7 +358,7 @@ These functions back [Invoke-PAWApplicationDownload.ps1](Invoke-PAWApplicationDo
 | `Get-PAWApplicationDefinitions` | Loads and validates generated `Applications.json`: legacy source fields plus ApplicationId/Options for typed runtime definitions |
 | `ConvertTo-PAWTypedApplicationDefinition` | Validates schema 2 type-specific configuration for WinGet, PowerShellModule, Classic and WindowsComponent |
 | `ConvertTo-PAWApplicationRuntimeDefinition` | Projects a catalog application into a frozen runtime definition; deliberately excludes RestartRequired |
-| `Resolve-PAWApplicationPayloadPath` | Resolves package-relative files/directories while rejecting traversal, reserved path segments and package reparse points |
+| `Resolve-PAWApplicationPayloadPath` | Resolves package-relative files/directories while rejecting traversal, reserved path segments and non-deduplication reparse points |
 | `Test-PAWApplicationResources` | Checks resources required by typed Classic, module and Windows-component definitions |
 | `Invoke-PAWTypedApplication` | Executes typed application behavior inside the guest, using explicit commands and OS servicing APIs |
 | `ConvertTo-PAWApplicationDefinition` | Validates one application against the `Applications.json` rules and returns it with the eight properties in order and in canonical casing |

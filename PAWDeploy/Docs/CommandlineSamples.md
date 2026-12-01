@@ -475,7 +475,8 @@ Image export reads the contents of selected VHD/VHDX files even when the file
 is a reparse point, such as a symbolic link; the export is a regular file.
 This may hydrate cloud files and expand sparse or deduplicated files, so the
 destination needs enough free space for the full image. The image folder itself
-and its parent folders must not be reparse points.
+and its parent folders must not be reparse points; Windows Data Deduplication
+files are supported.
 
 ```powershell
 Get-PAWRunScript | Where-Object Name -eq 'Configure-PAW.ps1' |

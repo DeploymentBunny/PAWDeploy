@@ -8,6 +8,10 @@ the finished PAW against your organization's requirements.
 
 Start with [Getting started](GettingStarted.md) for a step-by-step deployment.
 
+## Project website
+
+The [PAWDeploy website](https://deploymentbunny.github.io/PAWDeploy/) will host project information, guides and visual references once GitHub Pages is enabled. Its source is in `docs`; see [website publishing and editing notes](docs/README.md) to enable publishing and update its content.
+
 ## Editions
 
 | Component | Community | Enterprise |

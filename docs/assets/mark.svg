@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="PAWDeploy">
+  <path d="M24 2.5 44 14v20L24 45.5 4 34V14z" fill="#0b1c2b" stroke="#22d3c5" stroke-width="2"/>
+  <path d="M24 7 39.5 16v16L24 41 8.5 32V16z" fill="none" stroke="#24718a" stroke-width="1"/>
+  <path d="M15 19h18M15 25h13" fill="none" stroke="#eaf4f5" stroke-width="2" stroke-linecap="round"/>
+  <path d="m16 30 4 3-4 3m8 0h8" fill="none" stroke="#22d3c5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

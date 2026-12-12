@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07101b">
+  <meta name="description" content="Installation, deployment and configuration guides for PAWDeploy Community Edition.">
+  <title>Guides — PAWDeploy</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="PAWDeploy home">
+        <img src="assets/mark.svg" width="38" height="38" alt="">
+        <span>PAW<span class="brand-accent">Deploy</span><small>COMMUNITY EDITION</small></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+        <span class="sr-only">Toggle navigation</span><span></span><span></span>
+      </button>
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+        <a href="index.html">Overview</a>
+        <a href="guides.html" aria-current="page">Guides</a>
+        <a href="gallery.html">Gallery</a>
+        <a href="https://github.com/DeploymentBunny/PAWDeploy/releases">Releases <span aria-hidden="true">↗</span></a>
+        <a class="nav-github" href="https://github.com/DeploymentBunny/PAWDeploy">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow"><span class="status-dot"></span> FIELD MANUAL / DOCUMENTATION</p>
+        <h1>Guides for the<br><span>whole deployment.</span></h1>
+        <p>Start with the host, prepare your image, then configure and verify a test PAW. Detailed instructions open in the repository.</p>
+        <div class="breadcrumbs"><a href="index.html">Overview</a><span>/</span><span>Guides</span></div>
+      </div>
+    </section>
+    <section class="guide-section section-pad">
+      <div class="container">
+        <div class="guide-group">
+          <div class="guide-group-title"><span>01</span><div><h2>Get ready</h2><p>Understand the requirements and install the toolkit.</p></div></div>
+          <div class="guide-list">
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/GettingStarted.md">
+              <span class="guide-type">START HERE</span><span class="guide-name">Getting started</span><span class="guide-description">Prepare a Windows host, install PAWDeploy and build a test PAW.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/Install-PAWDeploy.md">
+              <span class="guide-type">INSTALL</span><span class="guide-name">Installation guide</span><span class="guide-description">Prerequisites, installer parameters, upgrades and WhatIf support.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/README.md">
+              <span class="guide-type">OVERVIEW</span><span class="guide-name">Project README</span><span class="guide-description">Features, requirements, editions and the complete tool overview.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+        <div class="guide-group">
+          <div class="guide-group-title"><span>02</span><div><h2>Prepare &amp; configure</h2><p>Set up images, defaults, templates and applications.</p></div></div>
+          <div class="guide-list">
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/Import-PAWVHDX.md">
+              <span class="guide-type">IMAGE</span><span class="guide-name">Import a VHDX</span><span class="guide-description">Add a prepared reference disk to the configured image location.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/Config.json.md">
+              <span class="guide-type">CONFIG</span><span class="guide-name">Configuration reference</span><span class="guide-description">Review environment defaults and configuration file structure.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/Invoke-PAWTemplateSettings.md">
+              <span class="guide-type">TEMPLATE</span><span class="guide-name">Template settings</span><span class="guide-description">Create, edit, activate, import and export deployment templates.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/ApplicationManager.md">
+              <span class="guide-type">APPLICATIONS</span><span class="guide-name">Application Manager</span><span class="guide-description">Manage approved applications, bundles, caching and transfer.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+        <div class="guide-group">
+          <div class="guide-group-title"><span>03</span><div><h2>Deploy &amp; verify</h2><p>Validate your choices, build a VM and review the result.</p></div></div>
+          <div class="guide-list">
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/Invoke-PAWConfigValidation.md">
+              <span class="guide-type">PREFLIGHT</span><span class="guide-name">Configuration validation</span><span class="guide-description">Run checks and resolve configuration issues before deployment.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/PAWDeployUI.md">
+              <span class="guide-type">DEPLOYMENT</span><span class="guide-name">Deployment UI</span><span class="guide-description">Select a template, review the deployment and build the VM.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/New-PAWVM.md">
+              <span class="guide-type">REFERENCE</span><span class="guide-name">Deployment engine</span><span class="guide-description">Command options, preflight checks and security policy settings.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="guide-item" href="https://github.com/DeploymentBunny/PAWDeploy/blob/main/PAWDeploy/Docs/PAWLogsUI.md">
+              <span class="guide-type">TROUBLESHOOT</span><span class="guide-name">Logs</span><span class="guide-description">Inspect deployment logs and learn about the log viewer.</span><span class="guide-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+        <aside class="guide-note"><span class="note-mark">!</span><p><strong>Test before production.</strong> Verify Windows setup, networking, domain or workgroup membership, security settings and applications. Repeat checks when the image, template, applications or policies change.</p></aside>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand footer-brand" href="index.html"><img src="assets/mark.svg" width="34" height="34" alt=""><span>PAW<span class="brand-accent">Deploy</span><small>COMMUNITY EDITION</small></span></a>
+      <p>Documentation for a local Windows and Hyper-V toolkit.<br>Review, test and adapt every deployment to your environment.</p>
+      <div class="footer-links"><a href="index.html">Overview</a><a href="gallery.html">Gallery</a><a href="https://github.com/DeploymentBunny/PAWDeploy">GitHub ↗</a></div>
+      <span class="copyright">© PAWDeploy Community Edition</span>
+    </div>
+  </footer>
+</body>
+</html>
